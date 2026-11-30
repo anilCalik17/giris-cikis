@@ -1,0 +1,35 @@
+# İş kuralları — kod değiştirmeden ayarlanabilir.
+# Saatler "HH:MM". Çalışan bazlı istisnalar HR master'daki
+# late_after / early_before / overtime_after kolonlarıyla override edilir.
+
+calendar:
+  weekend_days: [5, 6]          # Pazartesi=0 ... Cumartesi=5, Pazar=6
+  half_day_holiday_is_workday: true   # Arife (0.5) günleri iş günü sayılır
+
+thresholds:
+  late_after: "09:00"           # İlk giriş bu saatten sonra ise "Geç Giriş"   (DAX: Gec_Giris_Saatleri)
+  early_before: "17:00"         # Son çıkış bu saatten önce ise "Erken Çıkış"  (DAX: Erken_Cikis_Saatleri)
+  overtime_after: "18:30"       # Son çıkış bu saatten sonra ise "Mesaiye Kalan" (DAX: Mesai_Saatleri)
+  night_start: "22:00"          # Gece çalışması: 22:00 sonrası çıkış veya 06:00 öncesi giriş
+  night_end: "06:00"
+
+# Çalışma süresi dağılımı hangi süreye göre hesaplansın?
+#   net  = eşleşmiş giriş-çıkış çiftlerinin toplamı (kaynak sistemin "Day" kolonu ile aynı)
+#   span = ilk giriş -> son çıkış (ofiste bulunma süresi, molalar dahil)
+duration_basis: net
+
+work_hour_buckets:              # [min, max) saat
+  - { key: "lt6",  label: "6 saatten az", min: 0,  max: 6 }
+  - { key: "6_8",  label: "6–8 saat",     min: 6,  max: 8 }
+  - { key: "8_11", label: "8–11 saat",    min: 8,  max: 11 }
+  - { key: "11p",  label: "11 saat +",    min: 11, max: 24 }
+
+# Kişi-gün durumu çakışırsa öncelik (ilk eşleşen kazanır). Böylece
+# Ofis + Uzaktan + İzinli + Seyahat + Kaydı Olmayan = Kapasite (negatif çıkmaz).
+status_precedence: [office, travel, remote, leave]
+
+# İzin kaynağındaki "İzin Türü" -> kategori eşlemesi. Listede olmayan türler "leave" sayılır.
+absence_type_map:
+  "Uzaktan Çalışma": remote
+  "Görevli - Günlük": travel
+  "Seyahat": travel

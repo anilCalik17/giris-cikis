@@ -1,0 +1,53 @@
+# DEMO kaynakları — sahte departman/izin verisiyle arayüzü denemek için.
+# Kullanım: PDKS_SOURCES_FILE=config/sources.demo.yaml
+
+# Veri kaynakları. "kind" değeri app/ingestion/registry.py'deki adaptörlerden birini seçer.
+# Excel'den API'ye geçiş: sadece ilgili bloğun kind/params değerini değiştirin.
+# Göreli yollar proje köküne (pdks-insight/) göredir.
+
+bookings:
+  kind: booking_evaluation_excel     # PDKS "Booking evaluation for person" raporu
+  params:
+    path: "data/raw/*.xlsx"          # Glob: aylık dosyaları klasöre bırakmak yeterli
+
+employees:                           # HR master (departman, matris, pozisyon, giriş/çıkış tarihi)
+  kind: excel_table
+  optional: true                     # Yoksa çalışan listesi PDKS dosyasından türetilir
+  params:
+    path: "data/reference/demo/hr_master.demo.xlsx"
+    column_map:                      # kaynak kolon adı -> kanonik ad
+      Sicil: employee_id
+      Ad Soyad: full_name
+      Şirket Kodu: company_code
+      Şirket: company_name
+      Lokasyon: location
+      Matris: division
+      Bölüm: department
+      Pozisyon: position
+      Ünvan: title
+      İşe Giriş Tarihi: hire_date
+      İşten Ayrılma Tarihi: exit_date
+
+absences:                            # İzin / uzaktan çalışma / seyahat günleri
+  kind: excel_table
+  optional: true
+  params:
+    path: "data/reference/demo/absences.demo.xlsx"
+    column_map:
+      Sicil: employee_id
+      Takvim Günü: date
+      İzin Türü: absence_type
+
+holidays:
+  kind: csv_table
+  optional: true
+  params:
+    path: "data/reference/holidays_tr.csv"
+
+# Örnek — API'ye geçiş:
+# bookings:
+#   kind: rest_api
+#   params:
+#     base_url: "https://pdks.example.com/api"
+#     endpoint: "/bookings"
+#     auth_env: PDKS_API_TOKEN

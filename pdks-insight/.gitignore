@@ -1,0 +1,11 @@
+# kişisel veri
+data/raw/
+data/reference/*.xlsx
+data/reference/demo/
+# build / env
+frontend/node_modules/
+frontend/dist/
+backend/.venv/
+**/__pycache__/
+.pytest_cache/
+.env
