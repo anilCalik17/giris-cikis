@@ -70,7 +70,7 @@ export default function Discipline() {
         <Stat label="Geç giriş" value={metricValue(m.late, state.mode)} sub={<>{unit} · ofise gelenlerin <b>{pct(m.late.pct_of_present)}</b>'i</>}
           help={th ? `İlk giriş ${th.late_after} sonrası` : undefined} />
         <Stat label="Erken çıkış" value={metricValue(m.early, state.mode)} sub={<>{unit} · <b>{pct(m.early.pct_of_present)}</b></>}
-          help={shifts ? `Son çıkış mesai bitişinden önce (${shifts.map((x) => x.end).join(" / ")})` : undefined} />
+          help={shifts ? `Son çıkış ${shifts.map((x) => x.early_before).join(" / ")} öncesi (düzene göre)` : undefined} />
         <Stat label="Mesaiye kalan" value={metricValue(m.overtime, state.mode)} sub={<>{unit} · <b>{pct(m.overtime.pct_of_present)}</b></>}
           help={shifts ? `Son çıkış ${shifts.map((x) => x.overtime_after).join(" / ")} sonrası (düzene göre)` : undefined} />
         <Stat label="Gece çalışması" value={metricValue(m.night, state.mode)} sub={<>{unit} · <b>{pct(m.night.pct_of_present, 1)}</b></>}
@@ -81,7 +81,7 @@ export default function Discipline() {
           Kurallar: geç giriş {th.late_after} sonrası.
           {shifts?.map((x, i) => (
             <span key={x.key}>{i === 0 ? " Mesai düzenleri: " : " · "}
-              {x.label}{i === 0 ? ` (${shifts[1]?.start ?? ""} öncesi giriş)` : ""} → erken çıkış {x.end} öncesi, mesai {x.overtime_after} sonrası</span>
+              {x.label}{i === 0 ? ` (${shifts[1]?.start ?? ""} öncesi giriş)` : ""} → erken çıkış {x.early_before} öncesi, mesai {x.overtime_after} sonrası</span>
           ))}.
           Oranlar ofise gelinen günler üzerinden; {modeNoun(state.mode)} cinsinden.
         </p>

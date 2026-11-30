@@ -42,7 +42,7 @@ def rules():
     return {
         "thresholds": {k: getattr(th, k).strftime("%H:%M") for k in th.model_fields},
         "shifts": [{"key": x.key, "label": x.label, "start": x.start.strftime("%H:%M"), "end": x.end.strftime("%H:%M"),
-                    "overtime_after": x.overtime_after.strftime("%H:%M")} for x in r.shifts],
+                    "early_before": x.early_before.strftime("%H:%M"), "overtime_after": x.overtime_after.strftime("%H:%M")} for x in r.shifts],
         "default_shift": r.default_shift,
         "work_hour_buckets": [b.model_dump() for b in r.work_hour_buckets],
         "status_precedence": r.status_precedence,

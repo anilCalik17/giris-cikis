@@ -53,9 +53,10 @@ class Shift(BaseModel):
     label: str
     start: time
     end: time
+    early_before: time
     overtime_after: time
 
-    _hhmm = field_validator("start", "end", "overtime_after", mode="before")(_parse_hhmm)
+    _hhmm = field_validator("start", "end", "early_before", "overtime_after", mode="before")(_parse_hhmm)
 
 
 class Bucket(BaseModel):

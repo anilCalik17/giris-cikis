@@ -130,7 +130,7 @@ def build_fact(raw, rules: Rules) -> tuple[pd.DataFrame, pd.DataFrame]:
     idx = np.clip(np.searchsorted(starts, first_in.fillna(0).to_numpy(), side="right") - 1, 0, None)
     idx = np.where(first_in.notna().to_numpy(), idx, default_idx)
     fact["shift"] = np.array([s.key for s in shifts], dtype=object)[idx]
-    fact["_shift_end"] = np.array([to_min(s.end) for s in shifts])[idx]
+    fact["_shift_early"] = np.array([to_min(s.early_before) for s in shifts])[idx]
     fact["_shift_ot"] = np.array([to_min(s.overtime_after) for s in shifts])[idx]
     fact["shift_label"] = np.array([s.label for s in shifts], dtype=object)[idx]
 
@@ -142,7 +142,7 @@ def build_fact(raw, rules: Rules) -> tuple[pd.DataFrame, pd.DataFrame]:
         return fact["employee_id"].map(per_emp).fillna(default)
 
     fact["_late_after"] = _override("late_after", to_min(th.late_after))
-    fact["_early_before"] = _override("early_before", fact["_shift_end"])
+    fact["_early_before"] = _override("early_before", fact["_shift_early"])
     fact["_overtime_after"] = _override("overtime_after", fact["_shift_ot"])
 
     p = fact["present"]

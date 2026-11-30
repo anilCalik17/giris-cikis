@@ -97,7 +97,7 @@ def main(write: bool) -> str:
              "Çıkarma yöntemi; hafta sonu girişleri ve çakışan kayıtlar (ör. aynı gün ofis+seyahat) iki kez düşülür, sonuç negatif olabilir (DAX 0'a kırpıyor) |")
     for key, label, cond in (
         ("late", "Geç Giriş", lambda d: d["first_in"] > to_min(th.late_after)),
-        ("early", "Erken Çıkış", lambda d: d["last_out"].notna() & (d["last_out"] < to_min(ds.end))),
+        ("early", "Erken Çıkış", lambda d: d["last_out"].notna() & (d["last_out"] < to_min(ds.early_before))),
         ("overtime", "Mesaiye Kalan", lambda d: d["last_out"].notna() & (d["last_out"] > to_min(ds.overtime_after))),
     ):
         dax = int(cond(allp).fillna(False).sum())

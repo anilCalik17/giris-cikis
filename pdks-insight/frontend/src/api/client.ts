@@ -35,7 +35,7 @@ export function useFilterOptions() {
 
 export interface Rules {
   thresholds: { late_after: string; night_start: string; night_end: string };
-  shifts: { key: string; label: string; start: string; end: string; overtime_after: string }[];
+  shifts: { key: string; label: string; start: string; end: string; early_before: string; overtime_after: string }[];
   default_shift: string;
 }
 export function useRules() {

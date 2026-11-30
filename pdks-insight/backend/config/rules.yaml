@@ -14,11 +14,12 @@ thresholds:
 # Mesai düzenleri. Çalışanın o günkü İLK GİRİŞİ hangi düzene ait olduğunu belirler:
 # ilk girişten önce veya ona eşit başlangıcı olan düzenlerin en geç başlayanı seçilir
 # (08:30 öncesi giriş -> "early", 08:30 ve sonrası -> "late"). Ilk giriş bulunamazsa default_shift.
-#   end            : Son çıkış bu saatten önce ise "Erken Çıkış" (DAX: Erken_Cikis_Saatleri)
+#   end            : Düzenin bitiş saati (bilgi)
+#   early_before   : Son çıkış bu saatten önce ise "Erken Çıkış" (DAX: Erken_Cikis_Saatleri); bitişten 30 dk önce
 #   overtime_after : Son çıkış bu saatten sonra ise "Mesaiye Kalan" (DAX: Mesai_Saatleri)
 shifts:
-  - { key: "early", label: "08:00–17:30", start: "08:00", end: "17:30", overtime_after: "18:00" }
-  - { key: "late",  label: "08:30–18:00", start: "08:30", end: "18:00", overtime_after: "18:30" }
+  - { key: "early", label: "08:00–17:30", start: "08:00", end: "17:30", early_before: "17:00", overtime_after: "18:00" }
+  - { key: "late",  label: "08:30–18:00", start: "08:30", end: "18:00", early_before: "17:30", overtime_after: "18:30" }
 default_shift: early
 
 # Çalışma süresi iki ayrı ölçüyle hesaplanır ve ayrı ayrı raporlanır:

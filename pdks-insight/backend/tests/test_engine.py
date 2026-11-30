@@ -87,7 +87,7 @@ def test_flags(engine):
     m = engine.summary(F, "total")["metrics"]
     assert m["late"]["total"] == 1          # A 09:20
     assert m["overtime"]["total"] == 1      # A 18:45
-    assert m["early"]["total"] == 3         # A 17:45 (08:30 düzeni, <18:00), B 16:10, C 17:00
+    assert m["early"]["total"] == 2         # B 16:10 (08:00 düzeni, <17:00), C 17:00 (08:30 düzeni, <17:30); A 17:45 erken değil
     assert m["missing_swipe"]["total"] == 1
 
 
@@ -114,10 +114,12 @@ def test_shift_assignment_by_first_in(engine):
 
 
 def test_early_depends_on_shift(engine):
-    # 08:00 düzeni 17:30'da biter; 08:30 düzeni 18:00'de. 08:30 girip 17:45 çıkan erken çıkmıştır.
+    # Erken çıkış eşiği düzen bitişinden 30 dk önce: 08:00 düzeni 17:00, 08:30 düzeni 17:30.
     f = engine.fact
     row = f[(f["employee_id"] == "A") & (f["date"] == pd.Timestamp("2026-02-02"))].iloc[0]
-    assert row["shift"] == "late" and bool(row["early"]) is True      # 08:30 giriş, 17:45 çıkış < 18:00
+    assert row["shift"] == "late" and bool(row["early"]) is False     # 08:30 giriş, 17:45 çıkış >= 17:30
+    c = f[(f["employee_id"] == "C") & (f["date"] == pd.Timestamp("2026-02-02"))].iloc[0]
+    assert c["shift"] == "late" and bool(c["early"]) is True   # 09:00 giriş, 17:00 çıkış < 17:30
 
 
 def test_net_and_span_buckets_are_separate(engine):
