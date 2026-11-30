@@ -36,6 +36,7 @@ export default function Discipline() {
   if (s.error) return <ErrorBox error={s.error} />;
   const m = s.data!.metrics;
   const th = rules.data?.thresholds;
+  const shifts = rules.data?.shifts;
   const times = s.data!.times;
 
   const deptCols: Column<BreakdownRow>[] = [
@@ -69,15 +70,19 @@ export default function Discipline() {
         <Stat label="Geç giriş" value={metricValue(m.late, state.mode)} sub={<>{unit} · ofise gelenlerin <b>{pct(m.late.pct_of_present)}</b>'i</>}
           help={th ? `İlk giriş ${th.late_after} sonrası` : undefined} />
         <Stat label="Erken çıkış" value={metricValue(m.early, state.mode)} sub={<>{unit} · <b>{pct(m.early.pct_of_present)}</b></>}
-          help={th ? `Son çıkış ${th.early_before} öncesi` : undefined} />
+          help={shifts ? `Son çıkış mesai bitişinden önce (${shifts.map((x) => x.end).join(" / ")})` : undefined} />
         <Stat label="Mesaiye kalan" value={metricValue(m.overtime, state.mode)} sub={<>{unit} · <b>{pct(m.overtime.pct_of_present)}</b></>}
-          help={th ? `Son çıkış ${th.overtime_after} sonrası` : undefined} />
+          help={shifts ? `Son çıkış ${shifts.map((x) => x.overtime_after).join(" / ")} sonrası (düzene göre)` : undefined} />
         <Stat label="Gece çalışması" value={metricValue(m.night, state.mode)} sub={<>{unit} · <b>{pct(m.night.pct_of_present, 1)}</b></>}
           help={th ? `${th.night_start}–${th.night_end} arası okutma` : undefined} tone="muted" />
       </div>
       {th && (
         <p className="rule-line">
-          Kurallar: geç giriş {th.late_after} sonrası · erken çıkış {th.early_before} öncesi · mesai {th.overtime_after} sonrası.
+          Kurallar: geç giriş {th.late_after} sonrası.
+          {shifts?.map((x, i) => (
+            <span key={x.key}>{i === 0 ? " Mesai düzenleri: " : " · "}
+              {x.label}{i === 0 ? ` (${shifts[1]?.start ?? ""} öncesi giriş)` : ""} → erken çıkış {x.end} öncesi, mesai {x.overtime_after} sonrası</span>
+          ))}.
           Oranlar ofise gelinen günler üzerinden; {modeNoun(state.mode)} cinsinden.
         </p>
       )}

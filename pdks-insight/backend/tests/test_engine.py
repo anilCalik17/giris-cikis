@@ -24,6 +24,11 @@ def engine():
         _bk("B", "2026-02-03", "08:40", None),                                               # eksik okutma
         _bk("B", "2026-02-07", "10:00", "14:00"),                                            # Cumartesi
         _bk("C", "2026-02-02", "09:00", "17:00"),                                            # aynı gün seyahat de var
+        _bk("D", "2026-02-09", "08:10", "17:45"),                                            # 08:00 düzeni: 18:00 öncesi -> mesai yok
+        _bk("D", "2026-02-10", "08:10", "18:10"),                                            # 08:00 düzeni: mesai
+        _bk("D", "2026-02-11", "08:30", "18:10"),                                            # 08:30 düzeni: 18:30 öncesi -> mesai yok
+        _bk("D", "2026-02-12", "08:30", "18:40"),                                            # 08:30 düzeni: mesai
+        _bk("D", "2026-02-13", "08:25", "17:40"),                                            # 08:00 düzeni, 17:40 -> erken değil
     ]))
     employees = S.EMPLOYEES.conform(pd.DataFrame([
         {"employee_id": "A", "full_name": "Ayşe", "department": "Finans", "division": "Mali İşler"},
@@ -46,6 +51,7 @@ def engine():
     return MetricsEngine(fact, cal, bookings, rules)
 
 
+G = Filters(start=pd.Timestamp("2026-02-09").date(), end=pd.Timestamp("2026-02-13").date())
 F = Filters(start=pd.Timestamp("2026-02-02").date(), end=pd.Timestamp("2026-02-08").date())
 
 
@@ -81,7 +87,7 @@ def test_flags(engine):
     m = engine.summary(F, "total")["metrics"]
     assert m["late"]["total"] == 1          # A 09:20
     assert m["overtime"]["total"] == 1      # A 18:45
-    assert m["early"]["total"] == 1         # B 16:10
+    assert m["early"]["total"] == 3         # A 17:45 (08:30 düzeni, <18:00), B 16:10, C 17:00
     assert m["missing_swipe"]["total"] == 1
 
 
@@ -96,3 +102,29 @@ def test_employee_detail(engine):
     d = engine.employee_detail("A", F)
     first = d["days"][0]
     assert first["net"] == "08:15" and first["span"] == "09:15" and first["break"] == "01:00"
+
+
+def test_shift_assignment_by_first_in(engine):
+    days = {d["date"]: d for d in engine.employee_detail("D", G)["days"]}
+    assert days["2026-02-09"]["shift"] == "08:00–17:30" and not days["2026-02-09"]["overtime"]
+    assert days["2026-02-10"]["shift"] == "08:00–17:30" and days["2026-02-10"]["overtime"]
+    assert days["2026-02-11"]["shift"] == "08:30–18:00" and not days["2026-02-11"]["overtime"]
+    assert days["2026-02-12"]["shift"] == "08:30–18:00" and days["2026-02-12"]["overtime"]
+    assert days["2026-02-13"]["shift"] == "08:00–17:30" and not days["2026-02-13"]["early"]
+
+
+def test_early_depends_on_shift(engine):
+    # 08:00 düzeni 17:30'da biter; 08:30 düzeni 18:00'de. 08:30 girip 17:45 çıkan erken çıkmıştır.
+    f = engine.fact
+    row = f[(f["employee_id"] == "A") & (f["date"] == pd.Timestamp("2026-02-02"))].iloc[0]
+    assert row["shift"] == "late" and bool(row["early"]) is True      # 08:30 giriş, 17:45 çıkış < 18:00
+
+
+def test_net_and_span_buckets_are_separate(engine):
+    # A 02 Şubat: net 8:15 (8–11), ofiste 9:15 (8–11); B 02 Şubat: 7:20 hem net hem span (6–8)
+    f = engine.fact
+    a = f[(f["employee_id"] == "A") & (f["date"] == pd.Timestamp("2026-02-02"))].iloc[0]
+    assert a["hour_bucket"] == "8_11" and a["hour_bucket_span"] == "8_11"
+    s = engine.summary(F, "total")
+    assert "work_hours_span" in s and len(s["work_hours_span"]) == len(s["work_hours"])
+    assert s["times"]["avg_span_minutes"] is not None

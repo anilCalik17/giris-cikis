@@ -85,6 +85,8 @@ def main(write: bool) -> str:
     allp = act[act["present"]]
     wdp = allp[allp["is_workday"]]
     th = rules.thresholds
+    # DAX tek sabit eşik kullanır; karşılaştırma için varsayılan mesai düzeninin eşikleri alınır
+    ds = next(x for x in rules.shifts if x.key == rules.default_shift)
     dax_office = len(allp)  # tarih filtresi hafta sonunu dışlamıyor
     hc = sm["headcount"]
     L.append("| Ölçü | DAX mantığı | DAX sonucu | Uygulama | Fark nedeni |\n|---|---|---|---|---|")
@@ -95,8 +97,8 @@ def main(write: bool) -> str:
              "Çıkarma yöntemi; hafta sonu girişleri ve çakışan kayıtlar (ör. aynı gün ofis+seyahat) iki kez düşülür, sonuç negatif olabilir (DAX 0'a kırpıyor) |")
     for key, label, cond in (
         ("late", "Geç Giriş", lambda d: d["first_in"] > to_min(th.late_after)),
-        ("early", "Erken Çıkış", lambda d: d["last_out"].notna() & (d["last_out"] < to_min(th.early_before))),
-        ("overtime", "Mesaiye Kalan", lambda d: d["last_out"].notna() & (d["last_out"] > to_min(th.overtime_after))),
+        ("early", "Erken Çıkış", lambda d: d["last_out"].notna() & (d["last_out"] < to_min(ds.end))),
+        ("overtime", "Mesaiye Kalan", lambda d: d["last_out"].notna() & (d["last_out"] > to_min(ds.overtime_after))),
     ):
         dax = int(cond(allp).fillna(False).sum())
         L.append(f"| {label} | COUNT(Merged[İsim]), hafta sonu dahil | {dax} | {sm['metrics'][key]['total']} | Hafta sonu satırları |")
@@ -109,9 +111,9 @@ def main(write: bool) -> str:
     L.append("## 3. Çalışma süresi kovaları\n")
     L.append("DAX etiketleri ile sınırlar uyuşmuyor: `0-5 Saat` = [0,6), `6-8 Saat` = [6,8), `9-11 Saat` = **[8,11)**, `11+` = [11, 23:59). "
              "Uygulamada etiketler sınırlarla aynı yazılır (`config/rules.yaml`).\n")
-    L.append("| Kova | Kişi-gün | Ofise gelenlere oranı |\n|---|---|---|")
-    for b in sm["work_hours"]:
-        L.append(f"| {b['label']} | {b['total']} | {b['pct_of_present']:.1%} |")
+    L.append("| Kova | Net (giriş-çıkış çiftleri) | Oran | Ofiste bulunma (ilk giriş → son çıkış) | Oran |\n|---|---|---|---|---|")
+    for b, bs in zip(sm["work_hours"], sm["work_hours_span"]):
+        L.append(f"| {b['label']} | {b['total']} | {b['pct_of_present']:.1%} | {bs['total']} | {bs['pct_of_present']:.1%} |")
     L.append("")
 
     # ---------------------------------------------------------------- 4

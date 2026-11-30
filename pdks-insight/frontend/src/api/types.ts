@@ -31,6 +31,7 @@ export interface Times {
   avg_span: string | null;
   avg_break: string | null;
   avg_net_minutes: number | null;
+  avg_span_minutes: number | null;
 }
 
 export interface Shaped {
@@ -39,7 +40,8 @@ export interface Shaped {
   headcount: number;
   capacity: number;
   metrics: Record<MetricKey, Metric>;
-  work_hours: Bucket[];
+  work_hours: Bucket[];       // net süre (giriş-çıkış çiftleri)
+  work_hours_span: Bucket[];  // ofiste bulunma (ilk giriş → son çıkış)
   offday: { headcount: number; office: Metric; remote: Metric; leave: Metric; travel: Metric };
   times: Times;
 }
@@ -85,6 +87,7 @@ export interface DayDetail {
   weekday: string;
   is_workday: boolean;
   holiday: string | null;
+  shift: string | null;
   status: "office" | "remote" | "travel" | "leave" | "no_record" | "off";
   absence_types: string | null;
   first_in: string | null;

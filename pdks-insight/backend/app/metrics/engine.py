@@ -126,6 +126,7 @@ class MetricsEngine:
         }
         for b in self.rules.work_hour_buckets:
             cols[f"bucket_{b.key}"] = wd & (df["hour_bucket"] == b.key)
+            cols[f"span_bucket_{b.key}"] = wd & (df["hour_bucket_span"] == b.key)
         flags = pd.DataFrame({k: v.astype(int) for k, v in cols.items()})
         on_office = wd & pres
         for c in ("first_in", "last_out", "net_minutes", "span_minutes", "break_minutes"):
@@ -171,6 +172,10 @@ class MetricsEngine:
             {"key": b.key, "label": b.label, **metric(row[f"bucket_{b.key}"], cap, working_days, present=office)}
             for b in self.rules.work_hour_buckets
         ]
+        buckets_span = [
+            {"key": b.key, "label": b.label, **metric(row[f"span_bucket_{b.key}"], cap, working_days, present=office)}
+            for b in self.rules.work_hour_buckets
+        ]
         offday = {
             "headcount": round(off_cap / off_days) if off_days else 0,
             **{k: metric(row[f"off_{k}"], off_cap, off_days) for k in ("office", "remote", "leave", "travel")},
@@ -181,7 +186,8 @@ class MetricsEngine:
             "headcount": round(headcount, 1),
             "capacity": int(cap),
             "metrics": metrics,
-            "work_hours": buckets,
+            "work_hours": buckets,            # net süre (giriş-çıkış çiftleri)
+            "work_hours_span": buckets_span,  # ofiste bulunma (ilk giriş -> son çıkış)
             "offday": offday,
             "times": {
                 "avg_first_in": fmt_hhmm(row["avg_first_in"]),
@@ -190,6 +196,7 @@ class MetricsEngine:
                 "avg_span": fmt_hhmm(row["avg_span_minutes"]),
                 "avg_break": fmt_hhmm(row["avg_break_minutes"]),
                 "avg_net_minutes": None if pd.isna(row["avg_net_minutes"]) else round(row["avg_net_minutes"], 1),
+                "avg_span_minutes": None if pd.isna(row["avg_span_minutes"]) else round(row["avg_span_minutes"], 1),
             },
         }
 
@@ -250,6 +257,7 @@ class MetricsEngine:
             **{fl: g[fl].apply(lambda x: int(x.fillna(False).astype(bool).sum())) for fl in ("late", "early", "overtime", "night")},
             "present": g["present"].sum(),
             **{f"bucket_{b.key}": g["hour_bucket"].apply(lambda x, k=b.key: int((x == k).sum())) for b in self.rules.work_hour_buckets},
+            **{f"span_bucket_{b.key}": g["hour_bucket_span"].apply(lambda x, k=b.key: int((x == k).sum())) for b in self.rules.work_hour_buckets},
         }).reindex(cal["date"]).fillna(0)
         out = out.join(cal.set_index("date")[["is_workday", "holiday_name"]])
         out["office_rate"] = np.where(out["is_workday"] & (out["active"] > 0), out["office"] / out["active"].replace(0, np.nan), np.nan)
@@ -281,6 +289,7 @@ class MetricsEngine:
             days.append({
                 "date": d, "weekday": WEEKDAYS_TR[r.date.weekday()], "is_workday": bool(r.is_workday),
                 "holiday": None if pd.isna(r.holiday_name) else r.holiday_name,
+                "shift": None if pd.isna(r.shift_label) else r.shift_label,
                 "status": r.status, "absence_types": None if pd.isna(r.absence_types) else r.absence_types,
                 "first_in": fmt_hhmm(r.first_in), "last_out": fmt_hhmm(r.last_out),
                 "net": fmt_hhmm(r.net_minutes), "span": fmt_hhmm(r.span_minutes), "break": fmt_hhmm(r.break_minutes),

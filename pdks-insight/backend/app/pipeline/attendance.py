@@ -70,6 +70,15 @@ def build_daily_presence(bookings: pd.DataFrame) -> pd.DataFrame:
 # --------------------------------------------------------------------------- #
 # Kişi-gün olgu tablosu
 # --------------------------------------------------------------------------- #
+def _bucketize(minutes: pd.Series, present: pd.Series, rules: Rules) -> pd.Series:
+    hours = minutes.astype("Float64") / 60
+    out = pd.Series(pd.NA, index=minutes.index, dtype=object)
+    for bkt in rules.work_hour_buckets:
+        m = (present & hours.notna() & (hours >= bkt.min) & (hours < bkt.max)).fillna(False).astype(bool)
+        out.loc[m] = bkt.key
+    return out
+
+
 STATUSES = ["office", "travel", "remote", "leave", "no_record", "off"]
 
 
@@ -111,12 +120,30 @@ def build_fact(raw, rules: Rules) -> tuple[pd.DataFrame, pd.DataFrame]:
         status = status.mask(flags[s], s)
     fact["status"] = status
 
-    # Eşikler (çalışan bazlı override destekli)
+    # Mesai düzeni: günün ilk girişi hangi düzene ait olduğunu belirler.
+    # İlk girişten önce/eşit başlangıçlı düzenlerin en geç başlayanı; hepsinden önceyse en erken düzen.
     th = rules.thresholds
+    shifts = sorted(rules.shifts, key=lambda s: to_min(s.start))
+    starts = np.array([to_min(s.start) for s in shifts], dtype=float)
+    default_idx = next(i for i, s in enumerate(shifts) if s.key == rules.default_shift)
+    first_in = pd.to_numeric(fact["first_in"], errors="coerce").astype(float)
+    idx = np.clip(np.searchsorted(starts, first_in.fillna(0).to_numpy(), side="right") - 1, 0, None)
+    idx = np.where(first_in.notna().to_numpy(), idx, default_idx)
+    fact["shift"] = np.array([s.key for s in shifts], dtype=object)[idx]
+    fact["_shift_end"] = np.array([to_min(s.end) for s in shifts])[idx]
+    fact["_shift_ot"] = np.array([to_min(s.overtime_after) for s in shifts])[idx]
+    fact["shift_label"] = np.array([s.label for s in shifts], dtype=object)[idx]
+
+    # Çalışan bazlı override (HR master) vardır -> mesai düzeninin eşiğini ezer
     e = emp.set_index("employee_id")
-    for col, default in (("late_after", th.late_after), ("early_before", th.early_before), ("overtime_after", th.overtime_after)):
+
+    def _override(col: str, default) -> pd.Series:
         per_emp = e[col].dropna().map(lambda v: int(str(v).split(":")[0]) * 60 + int(str(v).split(":")[1]))
-        fact[f"_{col}"] = fact["employee_id"].map(per_emp).fillna(to_min(default))
+        return fact["employee_id"].map(per_emp).fillna(default)
+
+    fact["_late_after"] = _override("late_after", to_min(th.late_after))
+    fact["_early_before"] = _override("early_before", fact["_shift_end"])
+    fact["_overtime_after"] = _override("overtime_after", fact["_shift_ot"])
 
     p = fact["present"]
     fact["late"] = p & fact["first_in"].notna() & (fact["first_in"] > fact["_late_after"])
@@ -125,13 +152,9 @@ def build_fact(raw, rules: Rules) -> tuple[pd.DataFrame, pd.DataFrame]:
     ns, ne = to_min(th.night_start), to_min(th.night_end)
     fact["night"] = p & ((fact["first_in"].fillna(DAY) < ne) | (fact["last_out"].fillna(0) > ns))
 
-    basis = "net_minutes" if rules.duration_basis == "net" else "span_minutes"
-    fact["work_minutes"] = fact[basis]
-    hours = fact["work_minutes"] / 60
-    fact["hour_bucket"] = pd.NA
-    for bkt in rules.work_hour_buckets:
-        m = p & hours.notna() & (hours >= bkt.min) & (hours < bkt.max)
-        fact.loc[m, "hour_bucket"] = bkt.key
+    # Çalışma süresi: net (giriş-çıkış çiftleri) ve ofiste bulunma (ilk giriş -> son çıkış) AYRI ölçüler
+    fact["hour_bucket"] = _bucketize(fact["net_minutes"], p, rules)
+    fact["hour_bucket_span"] = _bucketize(fact["span_minutes"], p, rules)
 
     # Organizasyon boyutları
     dims = ["full_name", "company_code", "company_name", "location", "division", "department", "position", "title"]

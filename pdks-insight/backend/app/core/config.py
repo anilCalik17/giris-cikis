@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -42,12 +42,20 @@ def _parse_hhmm(v: Any) -> time:
 
 class Thresholds(BaseModel):
     late_after: time
-    early_before: time
-    overtime_after: time
     night_start: time
     night_end: time
 
     _hhmm = field_validator("*", mode="before")(_parse_hhmm)
+
+
+class Shift(BaseModel):
+    key: str
+    label: str
+    start: time
+    end: time
+    overtime_after: time
+
+    _hhmm = field_validator("start", "end", "overtime_after", mode="before")(_parse_hhmm)
 
 
 class Bucket(BaseModel):
@@ -65,10 +73,20 @@ class CalendarRules(BaseModel):
 class Rules(BaseModel):
     calendar: CalendarRules = CalendarRules()
     thresholds: Thresholds
-    duration_basis: str = Field("net", pattern="^(net|span)$")
+    shifts: list[Shift] = Field(min_length=1)
+    default_shift: str
     work_hour_buckets: list[Bucket]
     status_precedence: list[str] = ["office", "travel", "remote", "leave"]
     absence_type_map: dict[str, str] = {}
+
+    @model_validator(mode="after")
+    def _check_shifts(self) -> "Rules":
+        keys = [s.key for s in self.shifts]
+        if len(set(keys)) != len(keys):
+            raise ValueError("shifts: key değerleri tekil olmalı")
+        if self.default_shift not in keys:
+            raise ValueError(f"default_shift '{self.default_shift}' shifts içinde yok")
+        return self
 
 
 class SourceSpec(BaseModel):

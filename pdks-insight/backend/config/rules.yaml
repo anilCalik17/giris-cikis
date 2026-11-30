@@ -8,15 +8,22 @@ calendar:
 
 thresholds:
   late_after: "09:00"           # İlk giriş bu saatten sonra ise "Geç Giriş"   (DAX: Gec_Giris_Saatleri)
-  early_before: "17:00"         # Son çıkış bu saatten önce ise "Erken Çıkış"  (DAX: Erken_Cikis_Saatleri)
-  overtime_after: "18:30"       # Son çıkış bu saatten sonra ise "Mesaiye Kalan" (DAX: Mesai_Saatleri)
   night_start: "22:00"          # Gece çalışması: 22:00 sonrası çıkış veya 06:00 öncesi giriş
   night_end: "06:00"
 
-# Çalışma süresi dağılımı hangi süreye göre hesaplansın?
+# Mesai düzenleri. Çalışanın o günkü İLK GİRİŞİ hangi düzene ait olduğunu belirler:
+# ilk girişten önce veya ona eşit başlangıcı olan düzenlerin en geç başlayanı seçilir
+# (08:30 öncesi giriş -> "early", 08:30 ve sonrası -> "late"). Ilk giriş bulunamazsa default_shift.
+#   end            : Son çıkış bu saatten önce ise "Erken Çıkış" (DAX: Erken_Cikis_Saatleri)
+#   overtime_after : Son çıkış bu saatten sonra ise "Mesaiye Kalan" (DAX: Mesai_Saatleri)
+shifts:
+  - { key: "early", label: "08:00–17:30", start: "08:00", end: "17:30", overtime_after: "18:00" }
+  - { key: "late",  label: "08:30–18:00", start: "08:30", end: "18:00", overtime_after: "18:30" }
+default_shift: early
+
+# Çalışma süresi iki ayrı ölçüyle hesaplanır ve ayrı ayrı raporlanır:
 #   net  = eşleşmiş giriş-çıkış çiftlerinin toplamı (kaynak sistemin "Day" kolonu ile aynı)
 #   span = ilk giriş -> son çıkış (ofiste bulunma süresi, molalar dahil)
-duration_basis: net
 
 work_hour_buckets:              # [min, max) saat
   - { key: "lt6",  label: "6 saatten az", min: 0,  max: 6 }

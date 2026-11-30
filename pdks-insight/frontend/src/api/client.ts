@@ -34,8 +34,9 @@ export function useFilterOptions() {
 }
 
 export interface Rules {
-  thresholds: { late_after: string; early_before: string; overtime_after: string; night_start: string; night_end: string };
-  duration_basis: "net" | "span";
+  thresholds: { late_after: string; night_start: string; night_end: string };
+  shifts: { key: string; label: string; start: string; end: string; overtime_after: string }[];
+  default_shift: string;
 }
 export function useRules() {
   return useQuery({ queryKey: ["rules"], queryFn: () => get<Rules>("/api/rules"), staleTime: Infinity });

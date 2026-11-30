@@ -25,6 +25,6 @@ Bu dosya Claude Code için proje kılavuzudur. Ayrıntılı tanıtım: README.md
 - Metinler Türkçe, cümle düzeni (Title Case / BÜYÜK HARF etiket yok).
 
 ## Açık varsayımlar (kullanıcıya sorulacak)
-- Geç giriş / erken çıkış / mesai eşikleri (şu an 09:00 / 17:00 / 18:30).
+- Geç giriş eşiği (şu an 09:00, mesai düzeninden bağımsız). Erken çıkış / mesai eşikleri mesai düzenine bağlı (`rules.yaml → shifts`): 08:00–17:30 (mesai 18:00 sonrası), 08:30–18:00 (mesai 18:30 sonrası).
 - HR raporunda aktif çalışanın işten ayrılma tarihi boş mu?
 - Seyahat verisi ayrı tablo mu, izin türü mü?

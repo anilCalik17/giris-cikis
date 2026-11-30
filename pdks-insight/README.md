@@ -118,6 +118,8 @@ Yeniden üretmek için: `cd backend && python -m scripts.validate_formulas --wri
 
 Dosya ekledikten sonra: `POST /api/admin/reload` (veya sunucuyu yeniden başlat).
 
+Mesai düzeni günün ilk girişine göre seçilir (`rules.yaml → shifts`): 08:30'dan önce giriş → 08:00–17:30 (mesai 18:00 sonrası), 08:30 ve sonrası → 08:30–18:00 (mesai 18:30 sonrası). Çalışma süresi `net` (giriş-çıkış çiftleri) ve `ofiste bulunma` (ilk giriş → son çıkış) olarak ayrı ayrı hesaplanır.
+
 Kişi bazlı eşik gerekiyorsa (esnek mesai, vardiya) HR master'a `late_after`, `early_before`, `overtime_after` kolonları (`HH:MM`) eklenir; genel eşiği override eder.
 
 ## Excel'den API'ye geçiş

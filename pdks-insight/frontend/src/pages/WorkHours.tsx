@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { useBreakdown, useRules, useSummary, useTrend } from "@/api/client";
+import { useBreakdown, useSummary, useTrend } from "@/api/client";
+import type { Bucket } from "@/api/types";
 import { Chart } from "@/components/Chart";
 import { ErrorBox, Loading, Panel, RankedBars } from "@/components/Blocks";
 import { useFilters } from "@/lib/filters";
@@ -10,11 +11,9 @@ export default function WorkHours() {
   const { state, go } = useFilters();
   const s = useSummary();
   const t = useTrend();
-  const rules = useRules();
   const depts = useBreakdown("department");
 
-  const buckets = s.data?.work_hours ?? [];
-  const bucketOpt = useMemo(() => ({
+  const bucketOptFor = (buckets: Bucket[]) => ({
     grid: { left: 8, right: 8, top: 40, bottom: 8, containLabel: true },
     tooltip: { trigger: "item", formatter: (p: { dataIndex: number }) => {
       const b = buckets[p.dataIndex];
@@ -29,7 +28,9 @@ export default function WorkHours() {
         formatter: (p: { dataIndex: number }) => `${metricValue(buckets[p.dataIndex], state.mode)}  {m|${pct(buckets[p.dataIndex].pct_of_present)}}`,
         rich: { m: { color: color.ink3, fontWeight: 400, fontSize: 12 } } },
     }],
-  }), [buckets, state.mode]);
+  });
+  const bucketOpt = useMemo(() => bucketOptFor(s.data?.work_hours ?? []), [s.data, state.mode]);
+  const spanOpt = useMemo(() => bucketOptFor(s.data?.work_hours_span ?? []), [s.data, state.mode]);
 
   const trendOpt = useMemo(() => {
     const rows = (t.data?.rows ?? []).filter((r) => r.is_workday);
@@ -50,7 +51,6 @@ export default function WorkHours() {
   if (s.isLoading) return <Loading />;
   if (s.error) return <ErrorBox error={s.error} />;
 
-  const basis = rules.data?.duration_basis === "span" ? "ilk giriş → son çıkış süresi" : "eşleşen giriş-çıkış çiftlerinin toplamı (net)";
   const deptRows = (depts.data?.rows ?? []).filter((r) => r.times.avg_net_minutes != null).map((r) => ({
     key: r.department!, label: r.department!, hint: `${r.division} · ${num(r.metrics.office.total)} ofis günü`,
     value: r.times.avg_net_minutes!, display: minutesToHHMM(r.times.avg_net_minutes),
@@ -60,10 +60,15 @@ export default function WorkHours() {
   return (
     <>
       <div className="grid-1-1">
-        <Panel title="Süre dağılımı" note={`Ofise gelinen iş günleri; süre = ${basis}`}>
-          <Chart option={bucketOpt} height={260} ariaLabel="Çalışma süresi gruplarına göre dağılım" />
+        <Panel title="Net süre dağılımı" note="Ofise gelinen iş günleri; süre = eşleşen giriş-çıkış çiftlerinin toplamı">
+          <Chart option={bucketOpt} height={260} ariaLabel="Net çalışma süresi gruplarına göre dağılım" />
         </Panel>
-        <Panel title="Güne göre dağılım" note="Her süre grubundaki kişi sayısı">
+        <Panel title="Ofiste bulunma dağılımı" note="Ofise gelinen iş günleri; süre = ilk giriş → son çıkış (mola dahil)">
+          <Chart option={spanOpt} height={260} ariaLabel="Ofiste bulunma süresi gruplarına göre dağılım" />
+        </Panel>
+      </div>
+      <div className="grid-1-1">
+        <Panel title="Güne göre dağılım (net süre)" note="Her süre grubundaki kişi sayısı">
           <Chart option={trendOpt} height={260} ariaLabel="Süre gruplarının günlere göre değişimi" />
         </Panel>
       </div>
@@ -72,7 +77,7 @@ export default function WorkHours() {
       </Panel>
       <p className="footnote">
         Eksik okutmalı günlerde net süre yalnızca eşleşen çiftlerden hesaplanır ve olduğundan kısa görünür
-        ({num(s.data!.quality.missing_swipe_days)} kişi-gün). Ölçüt <code>config/rules.yaml → duration_basis</code> ile değiştirilebilir.
+        ({num(s.data!.quality.missing_swipe_days)} kişi-gün). Ofiste bulunma süresi (ilk giriş → son çıkış) molaları da içerir; net süre ise yalnızca eşleşen çiftleri sayar.
       </p>
     </>
   );
