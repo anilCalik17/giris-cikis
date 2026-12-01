@@ -26,7 +26,7 @@ export default function Units() {
 
   // Sayfanın tamamı matris/bölüm kırılımı ve kapasite oranlarından oluşur
   if (!hr) return <Unavailable what="Birimler sayfası (matris, bölüm ve kişi bazında durum oranları)" />;
-  if (s.isLoading) return <Loading />;
+  if (s.isLoading) return <Loading page />;
   if (s.error) return <ErrorBox error={s.error} />;
 
   const name = (r: BreakdownRow) => (level === "employee" ? r.full_name : level === "department" ? r.department : r.division) ?? "";

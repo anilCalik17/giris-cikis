@@ -15,6 +15,9 @@ export const color = {
   accent: "#1F5FBF",
   /** Kıyas işareti (genel ortalama) — mavi dolgulardan ayrışan sıcak ton */
   benchmark: "#D9730D",
+  /** Takvimden seçilen günün satırı: yanıp sönme tepesi ve kalıcı seçili tonu (uzaktan yeşilinin açıkları) */
+  flash: "rgba(24,160,138,.34)",
+  selectedRow: "rgba(24,160,138,.10)",
 };
 
 export const statusColor = {
@@ -34,6 +37,12 @@ export const statusLabel: Record<keyof typeof statusColor, string> = {
   no_record: "Kaydı yok",
   off: "Tatil / hafta sonu",
 };
+
+/**
+ * Karşılaştırmada kişi renkleri — seçim sırasına göre sabit (rastgele renk yok).
+ * Doğrulanmış kategorik setin aynısı; karşılaştırma sayfasında durum renkleri kullanılmadığı için çakışmaz.
+ */
+export const personColor = ["#1F5FBF", "#18A08A", "#C9962E", "#8A6FD8"] as const;
 
 /** Sıralı (ordinal) mavi rampa — çalışma süresi kovaları gibi sıralı kategoriler için. */
 export const ordinalBlue = ["#84B9F3", "#519CED", "#2370CD", "#0F4A96", "#0B2F63"];

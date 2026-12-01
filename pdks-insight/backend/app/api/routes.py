@@ -44,6 +44,7 @@ def rules():
         "thresholds": {k: getattr(th, k).strftime("%H:%M") for k in th.model_fields},
         "duration_basis": r.duration_basis,
         "min_days_for_reliable_average": r.min_days_for_reliable_average,
+        "missing_swipe_warn_ratio": r.missing_swipe_warn_ratio,
         "work_hour_buckets": [b.model_dump() for b in r.work_hour_buckets],
         "status_precedence": r.status_precedence,
     }

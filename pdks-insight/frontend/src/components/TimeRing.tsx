@@ -21,13 +21,15 @@ function diffLabel(d: number) {
  * Dairesel süre göstergesi: halka kişinin günlük ortalamasıyla dolar,
  * farklı renkli işaret aynı ölçünün genel ortalamasını gösterir.
  */
-export function TimeRing({ label, minutes, benchmark, total, benchmarkTotal, fill }: {
+export function TimeRing({ label, minutes, benchmark, total, benchmarkTotal, fill, caveat }: {
   label: string;
   minutes: number | null;
   benchmark: number | null;
   total?: number;
   benchmarkTotal?: number | null;
   fill: string;
+  /** Değerin güvenilirliğini etkileyen durum (ör. eksik okutma boşlukları) */
+  caveat?: string;
 }) {
   // İlk çizimde boş başlar, ardından dolar (CSS geçişi)
   const [shown, setShown] = useState(0);
@@ -51,7 +53,7 @@ export function TimeRing({ label, minutes, benchmark, total, benchmarkTotal, fil
 
   return (
     <figure className="ring" title={tip}>
-      <figcaption>{label}</figcaption>
+      <figcaption>{label}{caveat && <em className="ring-caveat">{caveat}</em>}</figcaption>
       <div className="ring-svg">
         <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={tip}>
           <circle cx={cx} cy={cy} r={R} fill="none" stroke={color.rule} strokeWidth={STROKE} />

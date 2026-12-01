@@ -60,3 +60,11 @@ def test_broken_file_keeps_previous_data(tmp_path):
     assert store.loaded_at == loaded
     assert store.status()["last_error"]
     assert store.status()["available"]["hr"] is False
+
+
+def test_office_lock_file_is_ignored(tmp_path):
+    """Bir rapor Excel'de açıkken oluşan ~$ kilit dosyası yüklemeyi bozmamalı."""
+    store = _store(tmp_path)
+    (tmp_path / "raw" / "~$ocak.xlsx").write_bytes(b"\x00kilit")
+    store.reload()
+    assert store.status()["files"] == ["ocak.xlsx"]

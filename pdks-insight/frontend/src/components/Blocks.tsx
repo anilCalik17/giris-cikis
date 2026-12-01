@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Metric, Mode, Summary } from "@/api/types";
 import { metricValue, modeNoun, num, pct } from "@/lib/format";
 import { statusColor, statusLabel } from "@/lib/theme";
@@ -110,9 +110,11 @@ export interface Column<T> {
   width?: number | string;
 }
 
-export function DataTable<T>({ rows, columns, rowKey, onRowClick, initialSort, dense }: {
+export function DataTable<T>({ rows, columns, rowKey, onRowClick, initialSort, dense, selectedKey }: {
   rows: T[]; columns: Column<T>[]; rowKey: (r: T) => string; onRowClick?: (r: T) => void;
   initialSort?: { key: string; dir: 1 | -1 }; dense?: boolean;
+  /** Seçili satır (ör. takvimden seçilen gün) kalıcı hafif vurgu alır */
+  selectedKey?: string | null;
 }) {
   const [sort, setSort] = useState(initialSort);
   const sorted = useMemo(() => {
@@ -146,7 +148,7 @@ export function DataTable<T>({ rows, columns, rowKey, onRowClick, initialSort, d
         </thead>
         <tbody>
           {sorted.map((r) => (
-            <tr key={rowKey(r)} className={onRowClick ? "clickable" : ""} onClick={() => onRowClick?.(r)}
+            <tr key={rowKey(r)} data-row-key={rowKey(r)} className={`${onRowClick ? "clickable" : ""} ${selectedKey === rowKey(r) ? "is-selected" : ""}`} onClick={() => onRowClick?.(r)}
               tabIndex={onRowClick ? 0 : undefined} onKeyDown={(e) => { if (e.key === "Enter") onRowClick?.(r); }}>
               {columns.map((c) => <td key={c.key} style={{ textAlign: c.align ?? "left" }}>{c.render(r)}</td>)}
             </tr>
@@ -172,8 +174,33 @@ export function Unavailable({ what = "Bu alan", compact }: { what?: string; comp
   );
 }
 
-export function Loading() {
-  return <div className="loading" aria-busy="true">Veriler hesaplanıyor…</div>;
+/**
+ * Yükleme iskeleti: gerçek düzenin ana hatları. `page` -> kart satırı + paneller; aksi halde panel içi satırlar.
+ * Hareket: yavaş parıltı (az hareket tercihinde durağan).
+ */
+export const SKELETON_DONE = "pdks:skeleton-done";
+
+export function Loading({ page }: { page?: boolean }) {
+  // Sayfa iskeleti kalkınca Layout içeriği kısa bir solmayla getirir
+  useEffect(() => (page ? () => { window.dispatchEvent(new Event(SKELETON_DONE)); } : undefined), [page]);
+  if (!page) {
+    return (
+      <div className="skeleton-rows" aria-busy="true" aria-label="Veriler hesaplanıyor">
+        {Array.from({ length: 5 }).map((_, i) => <span key={i} className="sk sk-line" style={{ width: `${92 - i * 9}%` }} />)}
+      </div>
+    );
+  }
+  return (
+    <div className="skeleton" aria-busy="true" aria-label="Veriler hesaplanıyor">
+      <div className="sk-stats">{Array.from({ length: 4 }).map((_, i) => (
+        <div key={i}><span className="sk sk-label" /><span className="sk sk-value" /></div>
+      ))}</div>
+      <div className="sk-panels">
+        <div className="sk-panel"><span className="sk sk-title" /><span className="sk sk-block" /></div>
+        <div className="sk-panel"><span className="sk sk-title" /><span className="sk sk-block" /></div>
+      </div>
+    </div>
+  );
 }
 
 export function ErrorBox({ error }: { error: unknown }) {

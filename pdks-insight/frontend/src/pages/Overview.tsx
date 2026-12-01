@@ -72,7 +72,7 @@ export default function Overview() {
     };
   }, [wk.data]);
 
-  if (s.isLoading) return <Loading />;
+  if (s.isLoading) return <Loading page />;
   if (s.error) return <ErrorBox error={s.error} />;
   const sum = s.data!;
   if (sum.empty) return <p className="empty">Seçili filtrede veri yok.</p>;

@@ -1,11 +1,13 @@
-import { useMemo } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useEmployee, useHrAvailable, useRules, useSummary } from "@/api/client";
 import type { DayDetail } from "@/api/types";
 import { DataTable, ErrorBox, Loading, Panel, Stat, type Column } from "@/components/Blocks";
 import { RING_FULL_MINUTES, TimeRing } from "@/components/TimeRing";
-import { hoursLabel, longDate, num, pct, shortDate } from "@/lib/format";
+import { longDate, netGap, num, pct, shortDate } from "@/lib/format";
 import { color, statusColor, statusLabel } from "@/lib/theme";
+import { revealRow } from "@/lib/motion";
+import { useCompare } from "@/lib/compare";
 
 const WD = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
@@ -14,7 +16,10 @@ function Flags({ d }: { d: DayDetail }) {
   return <span className="flags">{f.map((x) => <em key={x as string} className={x === "Eksik okutma" ? "warn" : ""}>{x}</em>)}</span>;
 }
 
-function Calendar({ days, start, end }: { days: DayDetail[]; start: string; end: string }) {
+function Calendar({ days, start, end, selected, onPick, listed }: {
+  days: DayDetail[]; start: string; end: string;
+  selected: string | null; onPick: (date: string) => void; listed: Set<string>;
+}) {
   const byDate = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
   const cells = useMemo(() => {
     const out: { date: string; d?: DayDetail; weekend: boolean }[] = [];
@@ -36,10 +41,19 @@ function Calendar({ days, start, end }: { days: DayDetail[]; start: string; end:
           const st = d?.status ?? (weekend ? "off" : "no_record"); // aktif olmayan günler
           const tip = `${longDate(date)} — ${statusLabel[st]}${d?.first_in ? ` · ${d.first_in}–${d.last_out ?? "?"}` : ""}${d?.holiday ? ` · ${d.holiday}` : ""}`;
           return (
-            <span key={date} className={`cal-cell st-${st} ${d?.late ? "is-late" : ""}`} title={tip} style={{ background: statusColor[st] }}>
-              <b>{Number(date.slice(8))}</b>
-              {d?.first_in && <small>{d.first_in}</small>}
-            </span>
+            listed.has(date) ? (
+              <button key={date} type="button" className={`cal-cell st-${st} ${d?.late ? "is-late" : ""} ${selected === date ? "is-selected" : ""}`}
+                title={`${tip} — günlük kayıtlarda göster`} aria-pressed={selected === date} style={{ background: statusColor[st] }}
+                onClick={() => onPick(date)}>
+                <b>{Number(date.slice(8))}</b>
+                {d?.first_in && <small>{d.first_in}</small>}
+              </button>
+            ) : (
+              <span key={date} className={`cal-cell st-${st} ${d?.late ? "is-late" : ""}`} title={tip} style={{ background: statusColor[st] }}>
+                <b>{Number(date.slice(8))}</b>
+                {d?.first_in && <small>{d.first_in}</small>}
+              </span>
+            )
           );
         })}
       </div>
@@ -56,15 +70,27 @@ function Calendar({ days, start, end }: { days: DayDetail[]; start: string; end:
 export default function Person() {
   const { id } = useParams();
   const loc = useLocation();
+  const navigate = useNavigate();
+  // Geldiği sayfaya dön; doğrudan açıldıysa (geçmiş yok) Mesai düzenine
+  const back = () => (loc.key !== "default" ? navigate(-1) : navigate({ pathname: "/mesai", search: loc.search }));
   const q = useEmployee(id);
   const hr = useHrAvailable();
+  const cmp = useCompare();
+  const dailyPanel = useRef<HTMLDivElement>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const pick = (date: string) => {
+    setPicked(date);
+    // Seçim durumu çizildikten sonra kaydır ve vurgula
+    requestAnimationFrame(() => { if (dailyPanel.current) void revealRow(dailyPanel.current, date, color.flash, color.selectedRow); });
+  };
   const rules = useRules();
   // Kıyas tabanı: aynı dönemde tüm çalışanlar (birim/kişi filtresi olmadan)
   const general = useSummary({ company: [], division: [], department: [], q: undefined });
-  if (q.isLoading) return <Loading />;
+  if (q.isLoading) return <Loading page />;
   if (q.error) return <ErrorBox error={q.error} />;
   const { profile: p, stats: st, days, period } = q.data!;
   const m = st.metrics;
+  const listedDays = days.filter((d) => d.status !== "off");
 
   const cols: Column<DayDetail>[] = [
     { key: "date", header: "Tarih", render: (d) => <span className="cell-main">{shortDate(d.date)}<small>{d.weekday}{d.holiday ? ` · ${d.holiday}` : ""}</small></span>, sort: (d) => d.date },
@@ -80,13 +106,19 @@ export default function Person() {
 
   return (
     <>
-      <Link className="back" to={{ pathname: "/birimler", search: loc.search }}>Birimlere dön</Link>
+      <button type="button" className="back" onClick={back}><span aria-hidden>‹</span> Geri</button>
       <header className="person-head">
         <div>
           <h2>{p.full_name}</h2>
           <p>{hr ? `${p.title} · ${p.department} · ${p.division} · ` : "Ünvan ve birim: HR listesi yüklenmedi · "}Sicil {p.employee_id}</p>
         </div>
-        <p className="period">{longDate(period.start)} – {longDate(period.end)} · {period.working_days} iş günü</p>
+        <div className="person-actions">
+          <p className="period">{longDate(period.start)} – {longDate(period.end)} · {period.working_days} iş günü</p>
+          <button type="button" className={`btn-soft ${cmp.has(p.employee_id) ? "is-on" : ""}`} aria-pressed={cmp.has(p.employee_id)}
+            disabled={!cmp.has(p.employee_id) && cmp.full} onClick={() => cmp.toggle(p.employee_id)}>
+            {cmp.has(p.employee_id) ? "✓ Karşılaştırmada" : "+ Karşılaştırmaya ekle"}
+          </button>
+        </div>
       </header>
 
       {(() => {
@@ -100,15 +132,13 @@ export default function Person() {
       })()}
 
       <div className="stats-row">
-        <Stat label="Ofiste" value={`${num(m.office.total)} gün`} sub={hr ? pct(m.office.pct) : "oran kullanılamıyor (HR listesi yok)"} />
-        <Stat label="Uzaktan / İzin / Seyahat" value={`${num(m.remote.total)} / ${num(m.leave.total)} / ${num(m.travel.total)}`} sub="gün" />
-        {hr ? <Stat label="Kaydı yok" value={`${num(m.no_record.total)} gün`} tone={m.no_record.total ? "warn" : undefined} sub="iş günü, kayıt bulunamadı" />
-          : <Stat label="Kaydı yok" value="–" tone="muted" sub="Hizmet şu an kullanılamıyor: işe giriş/çıkış tarihi için HR listesi gerekli" />}
+        <Stat label="Ofiste" value={<>{num(m.office.total)}<small className="unit">gün</small></>} sub={hr ? pct(m.office.pct) : "oran için HR listesi gerekli"} />
+        <Stat label="Uzaktan / izin / seyahat" value={`${num(m.remote.total)} / ${num(m.leave.total)} / ${num(m.travel.total)}`} sub="gün" />
+        {hr ? <Stat label="Kaydı yok" value={<>{num(m.no_record.total)}<small className="unit">gün</small></>} tone={m.no_record.total ? "warn" : undefined} sub="iş günü, kayıt bulunamadı" />
+          : <Stat label="Kaydı yok" value="–" tone="muted" sub="Kullanılamıyor · HR listesi gerekli" help="İşe giriş/çıkış tarihi olmadan kayıtsız gün hesaplanamaz" />}
         <Stat label="Geç / erken / mesai" value={`${num(m.late.total)} / ${num(m.early.total)} / ${num(m.overtime.total)}`} sub="gün" />
-        <Stat label="Ort. giriş – çıkış" value={`${st.times.avg_first_in ?? "–"} – ${st.times.avg_last_out ?? "–"}`}
-          sub={`günlük net ${st.times.avg_net ?? "–"} · ofiste ${st.times.avg_span ?? "–"} · mola ${st.times.avg_break ?? "–"}`} />
-        <Stat label="Toplam net çalışma" value={hoursLabel(st.times.total_net_minutes)} sub="eşleşen giriş-çıkış çiftleri, iş günleri" />
-        <Stat label="Toplam ofiste bulunma" value={hoursLabel(st.times.total_span_minutes)} sub="ilk giriş → son çıkış, molalar dahil" />
+        <Stat label="Ort. giriş – çıkış" value={`${st.times.avg_first_in ?? "–"}–${st.times.avg_last_out ?? "–"}`}
+          sub={`günlük mola ${st.times.avg_break ?? "–"}`} />
       </div>
 
       <Panel title="Ofiste bulunma ve net çalışma"
@@ -116,13 +146,23 @@ export default function Person() {
         {(() => {
           const g = general.data && !general.data.empty ? general.data : undefined;
           const perPerson = (t: number | undefined) => (g && t != null && g.employees_seen ? t / g.employees_seen : null);
+          const gap = netGap(m.missing_swipe, m.office.total, rules.data?.missing_swipe_warn_ratio);
           return (
             <>
+              {gap.level !== "none" && (
+                <p className={gap.level === "warn" ? "notice" : "notice is-info"} role="status">
+                  {gap.level === "warn" ? <b>Net çalışma süresi güvenilir değil. </b> : <b>Net süre kısmen eksik. </b>}
+                  {num(gap.days)} ofis gününde eksik okutma (boşluk) var — ofis günlerinin {pct(gap.share)}'i.
+                  Bu günlerde girişi veya çıkışı eşleşmeyen okutmalar net süreye katılmadığı için net süre olduğundan kısa görünür;
+                  ofiste bulunma süresi (ilk giriş → son çıkış) etkilenmez. Günlük kayıtlarda “Eksik okutma” etiketli günlere bakın.
+                </p>
+              )}
               <div className="rings">
                 <TimeRing label="Net çalışma" fill={color.accent}
+                  caveat={gap.level === "warn" ? `${num(gap.days)} günde boşluk · olduğundan kısa` : gap.level === "info" ? `${num(gap.days)} günde boşluk` : undefined}
                   minutes={st.times.avg_net_minutes} benchmark={g?.times.avg_net_minutes ?? null}
                   total={st.times.total_net_minutes} benchmarkTotal={perPerson(g?.times.total_net_minutes)} />
-                <TimeRing label="Toplam ofiste bulunma" fill={color.navy}
+                <TimeRing label="Ofiste bulunma" fill={color.navy}
                   minutes={st.times.avg_span_minutes} benchmark={g?.times.avg_span_minutes ?? null}
                   total={st.times.total_span_minutes} benchmarkTotal={perPerson(g?.times.total_span_minutes)} />
               </div>
@@ -138,11 +178,14 @@ export default function Person() {
 
       <div className="grid-1-2">
         <Panel title="Takvim">
-          {period.start && period.end && <Calendar days={days} start={period.start} end={period.end} />}
+          {period.start && period.end && <Calendar days={days} start={period.start} end={period.end}
+            selected={picked} onPick={pick} listed={new Set(listedDays.map((d) => d.date))} />}
         </Panel>
-        <Panel title="Günlük kayıtlar" note={`Eksik okutmalı gün: ${num(m.missing_swipe.total)}`}>
-          <DataTable rows={days.filter((d) => d.status !== "off")} columns={cols} rowKey={(d) => d.date} initialSort={{ key: "date", dir: 1 }} dense />
-        </Panel>
+        <div ref={dailyPanel} className="daily-anchor">
+          <Panel title="Günlük kayıtlar" note={picked ? `${longDate(picked)} seçili · eksik okutmalı gün: ${num(m.missing_swipe.total)}` : `Takvimden bir güne tıklayın: liste o günden başlar · eksik okutmalı gün: ${num(m.missing_swipe.total)}`}>
+            <DataTable rows={listedDays} columns={cols} rowKey={(d) => d.date} initialSort={{ key: "date", dir: 1 }} dense selectedKey={picked} />
+          </Panel>
+        </div>
       </div>
     </>
   );

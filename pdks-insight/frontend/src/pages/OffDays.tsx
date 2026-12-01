@@ -16,7 +16,7 @@ export default function OffDays() {
   const t = useTrend();
   const people = useBreakdown("employee");
   // Oranların paydası aktif çalışan sayısıdır (işe giriş/çıkış tarihi) -> HR listesi olmadan gösterilmez
-  const rate = (v: number) => (hr ? pct(v, 1) : "oran kullanılamıyor (HR listesi yok)");
+  const rate = (v: number) => (hr ? pct(v, 1) : "oran için HR listesi gerekli");
 
   const opt = useMemo(() => {
     const rows = (t.data?.rows ?? []).filter((r) => !r.is_workday);
@@ -32,7 +32,7 @@ export default function OffDays() {
     };
   }, [t.data]);
 
-  if (s.isLoading) return <Loading />;
+  if (s.isLoading) return <Loading page />;
   if (s.error) return <ErrorBox error={s.error} />;
   const o = s.data!.offday;
   const p = s.data!.period;

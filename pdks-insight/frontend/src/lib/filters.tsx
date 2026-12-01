@@ -14,7 +14,11 @@ export interface FilterState {
   department: string[];
   q?: string;
   mode: Mode;
+  /** Karşılaştırmaya seçilen siciller (en fazla COMPARE_MAX) — filtre değil, seçim; sorgu anahtarlarına girmez */
+  cmp: string[];
 }
+
+export const COMPARE_MAX = 4;
 
 interface Ctx {
   state: FilterState;
@@ -49,6 +53,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
     department: params.getAll("department"),
     q: params.get("q") ?? undefined,
     mode: (params.get("mode") as Mode) ?? "average",
+    cmp: params.getAll("cmp").slice(0, COMPARE_MAX),
   }), [params]);
 
   const set = useCallback((patch: Partial<FilterState>) => {
@@ -64,6 +69,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
       const next = new URLSearchParams();
       const mode = prev.get("mode");
       if (mode) next.set("mode", mode);
+      prev.getAll("cmp").forEach((c) => next.append("cmp", c)); // filtre temizlemek karşılaştırma seçimini silmez
       return next;
     }, { replace: true });
   }, [setParams]);

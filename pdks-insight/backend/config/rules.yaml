@@ -23,6 +23,11 @@ duration_basis: net
 # arayüz aramada ve kişi detayında uyarı gösterir.
 min_days_for_reliable_average: 30
 
+# Eksik okutma (eşleşmeyen giriş veya çıkış = boşluk) olan günlerde net süre yalnız eşleşen
+# çiftlerden hesaplanır ve olduğundan kısa çıkar. Kişinin ofis günlerinin bu oranı veya fazlası
+# eksik okutmalıysa net süresi "güvenilir değil" olarak işaretlenir (altındaysa yalnız bilgi verilir).
+missing_swipe_warn_ratio: 0.10
+
 work_hour_buckets:              # [min, max) saat
   - { key: "lt6",  label: "6 saatten az", min: 0,  max: 6 }
   - { key: "6_8",  label: "6–8 saat",     min: 6,  max: 8 }

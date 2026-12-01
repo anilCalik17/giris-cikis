@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFilterOptions, useHrAvailable } from "@/api/client";
 import { useFilters } from "@/lib/filters";
 import { MultiSelect } from "./MultiSelect";
@@ -44,10 +44,18 @@ export function FilterBar() {
   );
 }
 
+/** Segment seçici: seçim göstergesi (thumb) bir segmentten diğerine kayar; sıçramaz. */
 export function ModeToggle() {
   const { state, set } = useFilters();
+  const wrap = useRef<HTMLDivElement>(null);
+  const [thumb, setThumb] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = wrap.current?.querySelector<HTMLButtonElement>("button.on");
+    if (el) setThumb({ x: el.offsetLeft, w: el.offsetWidth });
+  }, [state.mode]);
   return (
-    <div className="segmented" role="radiogroup" aria-label="Gösterim">
+    <div className="segmented" role="radiogroup" aria-label="Gösterim" ref={wrap}>
+      {thumb && <span className="segmented-thumb" aria-hidden style={{ transform: `translateX(${thumb.x}px)`, width: thumb.w }} />}
       {([["average", "Günlük ortalama"], ["total", "Dönem toplamı"]] as const).map(([v, l]) => (
         <button key={v} type="button" role="radio" aria-checked={state.mode === v}
           className={state.mode === v ? "on" : ""} onClick={() => set({ mode: v })}>{l}</button>

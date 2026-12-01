@@ -38,6 +38,11 @@ def hhmm_to_minutes(v) -> int | None:
     return int(m.group(1)) * 60 + int(m.group(2)) if m else None
 
 
+def source_files(pattern: str) -> list[str]:
+    """Glob eşleşmeleri; Office kilit dosyaları (~$ad.xlsx — dosya Excel'de açıkken oluşur) ve gizli dosyalar hariç."""
+    return sorted(f for f in glob.glob(pattern) if not Path(f).name.startswith(("~$", ".")))
+
+
 def _blank(v) -> bool:
     return v is None or (isinstance(v, float) and pd.isna(v)) or (isinstance(v, str) and not v.strip())
 
@@ -47,7 +52,7 @@ class BookingEvaluationExcelSource(DataSource):
 
     def load(self) -> pd.DataFrame:
         pattern = str(self.settings.resolve(self.params["path"]))
-        files = sorted(glob.glob(pattern))
+        files = source_files(pattern)
         if not files:
             raise FileNotFoundError(f"PDKS dosyası bulunamadı: {pattern}")
         frames = [self.parse_file(Path(f), self.params.get("sheet", 0)) for f in files]
@@ -61,7 +66,7 @@ class BookingEvaluationExcelSource(DataSource):
 
     def roster(self) -> pd.DataFrame:
         """HR master yokken çalışan listesi olarak kullanılır (okutması olmayanlar dahil)."""
-        files = sorted(glob.glob(str(self.settings.resolve(self.params["path"]))))
+        files = source_files(str(self.settings.resolve(self.params["path"])))
         return pd.concat([self.parse_roster(Path(f), self.params.get("sheet", 0)) for f in files]) \
             .drop_duplicates("employee_id", keep="last")
 

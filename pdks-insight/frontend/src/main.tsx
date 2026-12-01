@@ -15,6 +15,7 @@ import WorkHours from "@/pages/WorkHours";
 import OffDays from "@/pages/OffDays";
 import Units from "@/pages/Units";
 import Person from "@/pages/Person";
+import Compare from "@/pages/Compare";
 
 const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, staleTime: 5 * 60_000 } } });
 
@@ -31,6 +32,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
               <Route path="tatil" element={<OffDays />} />
               <Route path="birimler" element={<Units />} />
               <Route path="kisi/:id" element={<Person />} />
+              <Route path="karsilastir" element={<Compare />} />
             </Route>
           </Routes>
         </FilterProvider>

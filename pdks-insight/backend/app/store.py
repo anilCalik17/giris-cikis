@@ -9,7 +9,6 @@ Böylece ör. `data/reference/hr_master.xlsx` klasöre bırakıldığında yenid
 """
 from __future__ import annotations
 
-import glob
 import logging
 import os
 import threading
@@ -17,6 +16,7 @@ import time
 from datetime import datetime
 
 from app.core.config import Settings, get_settings, load_rules, load_sources
+from app.ingestion.booking_evaluation_excel import source_files
 from app.ingestion.registry import load_all
 from app.metrics.engine import MetricsEngine
 from app.pipeline.attendance import build_fact
@@ -47,7 +47,7 @@ class DataStore:
             cfg = load_sources(self.settings.sources_file)
             for spec in (cfg.bookings, cfg.employees, cfg.absences, cfg.holidays):
                 if spec is not None and "path" in spec.params:
-                    paths.update(glob.glob(str(self.settings.resolve(spec.params["path"]))))
+                    paths.update(source_files(str(self.settings.resolve(spec.params["path"]))))
         except Exception:  # bozuk YAML: yalnız YAML dosyalarını izle, reload hatası ayrıca raporlanır
             pass
         out = []

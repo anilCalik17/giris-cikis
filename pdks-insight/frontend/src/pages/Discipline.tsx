@@ -33,7 +33,7 @@ export default function Discipline() {
     };
   }, [t.data]);
 
-  if (s.isLoading) return <Loading />;
+  if (s.isLoading) return <Loading page />;
   if (s.error) return <ErrorBox error={s.error} />;
   const m = s.data!.metrics;
   const th = rules.data?.thresholds;

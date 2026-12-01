@@ -1,14 +1,12 @@
 """Gerçek PDKS dosyası üzerinde ayrıştırıcı doğrulaması (dosya yoksa atlanır)."""
-import glob
-
 import pytest
 
 from app.core.config import get_settings
-from app.ingestion.booking_evaluation_excel import BookingEvaluationExcelSource
+from app.ingestion.booking_evaluation_excel import BookingEvaluationExcelSource, source_files
 from app.pipeline.attendance import build_daily_presence
 from scripts.validate_formulas import source_totals
 
-FILES = sorted(glob.glob(str(get_settings().resolve("data/raw/*.xlsx"))))
+FILES = source_files(str(get_settings().resolve("data/raw/*.xlsx")))
 pytestmark = pytest.mark.skipif(not FILES, reason="data/raw altında PDKS dosyası yok")
 
 

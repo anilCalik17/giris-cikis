@@ -24,6 +24,17 @@ export function longDate(iso: string | null | undefined) {
   return `${Number(d)} ${months[Number(m) - 1]} ${y}`;
 }
 
+/**
+ * Net süre boşluk kontrolü: eksik okutmalı (eşleşmeyen giriş/çıkış) günlerde net süre kısa çıkar.
+ * level: "none" boşluk yok · "info" var ama eşiğin altında · "warn" eşik ve üstü (net süre güvenilir değil)
+ */
+export function netGap(m: Pick<Metric, "total"> & { pct_of_present?: number }, office: number, warnRatio: number | undefined) {
+  const days = m.total;
+  const share = office ? days / office : 0;
+  const level: "none" | "info" | "warn" = days === 0 ? "none" : warnRatio != null && share >= warnRatio ? "warn" : "info";
+  return { days, share, level };
+}
+
 /** Uzun süreler için: 12345 dk -> "205 sa 45 dk" */
 export const hoursLabel = (m: number | null | undefined) => {
   if (m == null) return "–";

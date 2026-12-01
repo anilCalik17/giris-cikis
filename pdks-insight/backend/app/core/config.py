@@ -67,6 +67,7 @@ class Rules(BaseModel):
     thresholds: Thresholds
     duration_basis: str = Field("net", pattern="^(net|span)$")
     min_days_for_reliable_average: int = Field(30, ge=0)
+    missing_swipe_warn_ratio: float = Field(0.10, ge=0, le=1)
     work_hour_buckets: list[Bucket]
     status_precedence: list[str] = ["office", "travel", "remote", "leave"]
     absence_type_map: dict[str, str] = {}

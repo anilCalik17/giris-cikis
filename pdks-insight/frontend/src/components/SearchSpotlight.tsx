@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useBreakdown, useHrAvailable, useRules, useSummary } from "@/api/client";
 import type { BreakdownRow } from "@/api/types";
 import { useFilters } from "@/lib/filters";
-import { minutesToHHMM, num } from "@/lib/format";
+import { minutesToHHMM, netGap, num, pct } from "@/lib/format";
 import { color } from "@/lib/theme";
 import { RING_FULL_MINUTES } from "./TimeRing";
+import { KEYBOARD_INSTANT } from "@/lib/motion";
+import { useCompare } from "@/lib/compare";
 
 const MAX_CARDS = 6;
 
@@ -36,9 +38,23 @@ export function SearchSpotlight() {
   const loc = useLocation();
   const hr = useHrAvailable();
   const rules = useRules();
-  const people = useBreakdown("employee", {}, !!state.q);
+  // Şerit kapanırken (arama temizlendi / kişi sayfasına geçildi) son sonuçlarla birlikte yumuşakça katlanır
+  const visible = !!state.q && !loc.pathname.startsWith("/kisi") && !loc.pathname.startsWith("/karsilastir");
+  const lastQ = useRef<string | null>(null);
+  if (visible) lastQ.current = state.q!;
+  const shownQ = visible ? state.q! : lastQ.current;
+  const cmp = useCompare();
+  const people = useBreakdown("employee", { q: shownQ ?? undefined }, !!shownQ);
   const general = useSummary({ company: [], division: [], department: [], q: undefined });
   const [hasTable, setHasTable] = useState(false);
+  // Esc ile temizlenince şerit katlanma animasyonu olmadan anında kapanır
+  const [instant, setInstant] = useState(false);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const on = () => { setInstant(true); clearTimeout(t); t = setTimeout(() => setInstant(false), 300); };
+    window.addEventListener(KEYBOARD_INSTANT, on);
+    return () => { window.removeEventListener(KEYBOARD_INSTANT, on); clearTimeout(t); };
+  }, []);
 
   // Sayfada kişi tablosu var mı? (sayfa içerikleri yüklendikten sonra kontrol)
   useEffect(() => {
@@ -46,9 +62,11 @@ export function SearchSpotlight() {
     return () => clearTimeout(t);
   }, [loc.pathname, state.q, people.data]);
 
-  if (!state.q || loc.pathname.startsWith("/kisi")) return null;
+  if (!shownQ) return null; // hiç arama yapılmadı
 
-  const rows: BreakdownRow[] = people.data?.rows ?? [];
+  // Yeni arama sonucu gelene kadar önceki aramanın (başka kişilerin) kartlarını gösterme
+  const searching = people.isPlaceholderData || (people.isFetching && !people.data);
+  const rows: BreakdownRow[] = searching ? [] : people.data?.rows ?? [];
   const minDays = rules.data?.min_days_for_reliable_average;
   const bench = general.data && !general.data.empty ? general.data.times.avg_net_minutes : null;
   const sorted = [...rows].sort((a, b) => b.metrics.office.total - a.metrics.office.total);
@@ -63,12 +81,15 @@ export function SearchSpotlight() {
   };
 
   return (
+    <div className={`spotlight-wrap ${visible ? "is-open" : ""} ${instant ? "is-instant" : ""}`} aria-hidden={!visible}
+      {...({ inert: visible ? undefined : "" } as object) /* React 18 tiplerinde yok; kapanırken odaklanmayı engeller */}>
+    <div className="spotlight-clip">
     <section className="spotlight" aria-live="polite" aria-label="Arama sonuçları">
       <header className="spotlight-head">
         <div>
-          <span className="spotlight-q">“{state.q}”</span>
+          <span className="spotlight-q">“{shownQ}”</span>
           <span className="spotlight-count">
-            {people.isFetching && !people.data ? "aranıyor…" : rows.length === 0 ? "eşleşen kişi yok" : `${num(rows.length)} kişi bulundu · sayfadaki tüm göstergeler bu kişilere göre`}
+            {searching ? "aranıyor…" : rows.length === 0 ? "eşleşen kişi yok" : `${num(rows.length)} kişi bulundu · sayfadaki tüm göstergeler bu kişilere göre`}
           </span>
         </div>
         <div className="spotlight-actions">
@@ -80,8 +101,9 @@ export function SearchSpotlight() {
         <ul className="spotlight-cards">
           {sorted.slice(0, MAX_CARDS).map((r) => {
             const few = minDays != null && r.metrics.office.total <= minDays;
+            const gap = netGap(r.metrics.missing_swipe, r.metrics.office.total, rules.data?.missing_swipe_warn_ratio);
             return (
-              <li key={r.employee_id}>
+              <li key={r.employee_id} className="pcard-item">
                 <button type="button" className="pcard" onClick={() => go(`/kisi/${r.employee_id}`, { q: undefined })}
                   title={`${r.full_name} — kişi detayını aç`}>
                   <MiniRing value={r.times.avg_net_minutes} bench={bench} />
@@ -95,7 +117,14 @@ export function SearchSpotlight() {
                     </span>
                     {r.metrics.office.total === 0 ? <span className="tag-warn">Dönemde giriş-çıkış yok</span>
                       : few && <span className="tag-warn">{minDays} veya daha az gün · ortalama oturmadı</span>}
+                    {gap.level === "warn" && <span className="tag-warn">{num(gap.days)} günde eksik okutma ({pct(gap.share)}) · net süre kısa</span>}
                   </span>
+                </button>
+                <button type="button" className={`pcard-cmp ${cmp.has(r.employee_id!) ? "on" : ""}`} aria-pressed={cmp.has(r.employee_id!)}
+                  disabled={!cmp.has(r.employee_id!) && cmp.full} onClick={() => cmp.toggle(r.employee_id!)}
+                  aria-label={cmp.has(r.employee_id!) ? `${r.full_name} karşılaştırmadan çıkar` : `${r.full_name} karşılaştırmaya ekle`}
+                  title={!cmp.has(r.employee_id!) && cmp.full ? `En fazla ${cmp.max} kişi` : cmp.has(r.employee_id!) ? "Karşılaştırmadan çıkar" : "Karşılaştırmaya ekle"}>
+                  <span aria-hidden>{cmp.has(r.employee_id!) ? "✓" : "+"}</span>
                 </button>
               </li>
             );
@@ -104,5 +133,7 @@ export function SearchSpotlight() {
         </ul>
       )}
     </section>
+    </div>
+    </div>
   );
 }

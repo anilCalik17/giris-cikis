@@ -12,12 +12,12 @@ Kullanım (backend/ klasöründen):
 from __future__ import annotations
 
 import argparse
-import glob
 from datetime import datetime
 
 import pandas as pd
 
 from app.core.config import get_settings, load_rules, load_sources
+from app.ingestion.booking_evaluation_excel import source_files
 from app.ingestion.booking_evaluation_excel import hhmm_to_minutes
 from app.ingestion.registry import load_all
 from app.metrics.engine import Filters, MetricsEngine
@@ -57,7 +57,7 @@ def main(write: bool) -> str:
     cmp = present[present["source_day_minutes"].notna()]
     bad = (cmp["net_minutes"].fillna(0) - cmp["source_day_minutes"]).abs() > 0
     L.append(f"| Günlük net süre = `Day` kolonu | {len(cmp)} kişi-gün | {int(bad.sum())} | {'✅' if not bad.any() else '❌'} |")
-    files = sorted(glob.glob(str(s.resolve(cfg.bookings.params["path"]))))
+    files = source_files(str(s.resolve(cfg.bookings.params["path"])))
     mine = raw.bookings.assign(m=raw.bookings["out_minute"] - raw.bookings["in_minute"]).groupby("employee_id")["m"].sum()
     for f in files:
         tot, grand = source_totals(f)

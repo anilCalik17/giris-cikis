@@ -4,7 +4,7 @@ import { Chart } from "@/components/Chart";
 import type { BreakdownRow } from "@/api/types";
 import { DataTable, ErrorBox, Loading, Panel, RankedBars, Unavailable, type Column } from "@/components/Blocks";
 import { useFilters } from "@/lib/filters";
-import { hoursLabel, metricValue, minutesToHHMM, modeNoun, num, pct, shortDate } from "@/lib/format";
+import { hoursLabel, metricValue, minutesToHHMM, modeNoun, netGap, num, pct, shortDate } from "@/lib/format";
 import { axisStyle, color, ordinalBlue } from "@/lib/theme";
 
 export default function WorkHours() {
@@ -50,7 +50,7 @@ export default function WorkHours() {
     };
   }, [t.data]);
 
-  if (s.isLoading) return <Loading />;
+  if (s.isLoading) return <Loading page />;
   if (s.error) return <ErrorBox error={s.error} />;
 
   const basis = rules.data?.duration_basis === "span" ? "ilk giriş → son çıkış süresi" : "eşleşen giriş-çıkış çiftlerinin toplamı (net)";
@@ -61,6 +61,8 @@ export default function WorkHours() {
   })).sort((a, b) => b.value - a.value);
 
   const minDays = rules.data?.min_days_for_reliable_average;
+  const warnRatio = rules.data?.missing_swipe_warn_ratio;
+  const gap = (r: BreakdownRow) => netGap(r.metrics.missing_swipe, r.metrics.office.total, warnRatio);
   const few = (r: BreakdownRow) => !!state.q && minDays != null && r.metrics.office.total <= minDays;
   const personCols: Column<BreakdownRow>[] = [
     { key: "name", header: "Çalışan", sort: (r) => r.full_name ?? "",
@@ -68,10 +70,23 @@ export default function WorkHours() {
         {few(r) && <em className="tag-warn" title="Ortalama henüz oturmadı">{minDays} veya daha az giriş-çıkış günü</em>}
         <small>{hr ? `${r.department} · ` : ""}{r.employee_id}</small></span> },
     { key: "days", header: "Ofis günü", align: "right", render: (r) => num(r.metrics.office.total), sort: (r) => r.metrics.office.total },
-    { key: "avgnet", header: "Ort. net", align: "right", render: (r) => r.times.avg_net ?? "–", sort: (r) => r.times.avg_net_minutes },
+    { key: "avgnet", header: "Ort. net", align: "right", sort: (r) => r.times.avg_net_minutes,
+      render: (r) => {
+        const g = gap(r);
+        return g.level === "warn"
+          ? <span className="net-flag" title={`${num(g.days)} günde eksik okutma (boşluk): net süre olduğundan kısa görünür`}>{r.times.avg_net ?? "–"}<i aria-label="net süre güvenilir değil">!</i></span>
+          : r.times.avg_net ?? "–";
+      } },
     { key: "avgspan", header: "Ort. ofiste", align: "right", render: (r) => r.times.avg_span ?? "–", sort: (r) => r.times.avg_span_minutes },
     { key: "brk", header: "Ort. mola", align: "right", render: (r) => r.times.avg_break ?? "–" },
     { key: "totnet", header: "Toplam net", align: "right", render: (r) => hoursLabel(r.times.total_net_minutes), sort: (r) => r.times.total_net_minutes },
+    { key: "gap", header: "Boşluklu gün", align: "right", sort: (r) => gap(r).share,
+      render: (r) => {
+        const g = gap(r);
+        if (g.level === "none") return <span className="muted">–</span>;
+        return <span className={g.level === "warn" ? "gap-warn" : "muted"} title="Eşleşmeyen giriş veya çıkış olan ofis günleri">
+          {num(g.days)} <small>gün · {pct(g.share)}</small></span>;
+      } },
     { key: "totspan", header: "Toplam ofiste", align: "right", render: (r) => hoursLabel(r.times.total_span_minutes), sort: (r) => r.times.total_span_minutes },
   ];
   const personRows = (people.data?.rows ?? []).filter((r) => r.metrics.office.total > 0);
@@ -91,7 +106,9 @@ export default function WorkHours() {
         {hr ? <RankedBars rows={deptRows} color={color.accent} onSelect={(k) => go("/sure", { department: [k] })} />
           : <Unavailable what="Bölüm kırılımı" />}
       </Panel>
-      <Panel id="kisiler" title="Kişilere göre çalışma süresi" note="Satıra tıklayın: kişi detayında net çalışma ve ofiste bulunma halkaları">
+      <Panel id="kisiler" title="Kişilere göre çalışma süresi"
+        actions={warnRatio != null ? <span className="legend-hint"><span className="net-flag"><i aria-hidden>!</i></span>
+          ofis günlerinin {pct(warnRatio)}'ı veya fazlasında eksik okutma var: net süre güvenilir değil</span> : undefined} note="Satıra tıklayın: kişi detayında net çalışma ve ofiste bulunma halkaları">
         {fewRows.length > 0 && (
           <p className="notice" role="status">
             {fewRows.length === 1 ? <><b>{fewRows[0].full_name}</b> için</> : <><b>{fewRows.length} kişinin</b></>} seçili dönemde {minDays} veya daha az

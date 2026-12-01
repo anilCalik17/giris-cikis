@@ -1,8 +1,11 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import type { Breakdown, EmployeeDetail, FilterOptions, GroupBy, Health, Summary, Trend } from "./types";
 import { useFilters, type FilterState } from "@/lib/filters";
 
 const BASE = import.meta.env.VITE_API_BASE ?? "";
+
+/** Sorgu anahtarı: karşılaştırma seçimi (cmp) veriyi etkilemez, anahtara girmez */
+const dataKey = ({ cmp: _cmp, ...rest }: Partial<FilterState>) => rest;
 
 function qs(f: Partial<FilterState>, extra: Record<string, string | undefined> = {}) {
   const p = new URLSearchParams();
@@ -38,6 +41,8 @@ export interface Rules {
   duration_basis: "net" | "span";
   /** Bu sayıda veya daha az giriş-çıkış günü olan kişide ortalamalar "henüz oturmadı" uyarısı alır. */
   min_days_for_reliable_average: number;
+  /** Ofis günlerinin bu oranı veya fazlası eksik okutmalıysa net süre güvenilir değil sayılır. */
+  missing_swipe_warn_ratio: number;
 }
 export function useRules() {
   return useQuery({ queryKey: ["rules"], queryFn: () => get<Rules>("/api/rules"), staleTime: Infinity });
@@ -58,7 +63,7 @@ export function useSummary(override: Partial<FilterState> = {}) {
   const { state } = useFilters();
   const f = { ...state, ...override };
   return useQuery({
-    queryKey: ["summary", f],
+    queryKey: ["summary", dataKey(f)],
     queryFn: () => get<Summary>(`/api/summary${qs(f, { mode: f.mode })}`),
     placeholderData: keepPreviousData,
   });
@@ -68,7 +73,7 @@ export function useBreakdown(by: GroupBy, override: Partial<FilterState> = {}, e
   const { state } = useFilters();
   const f = { ...state, ...override };
   return useQuery({
-    queryKey: ["breakdown", by, f],
+    queryKey: ["breakdown", by, dataKey(f)],
     queryFn: () => get<Breakdown>(`/api/breakdown${qs(f, { by, mode: f.mode })}`),
     placeholderData: keepPreviousData,
     enabled,
@@ -78,7 +83,7 @@ export function useBreakdown(by: GroupBy, override: Partial<FilterState> = {}, e
 export function useTrend() {
   const { state } = useFilters();
   return useQuery({
-    queryKey: ["trend", state],
+    queryKey: ["trend", dataKey(state)],
     queryFn: () => get<Trend>(`/api/trend${qs(state)}`),
     placeholderData: keepPreviousData,
   });
@@ -90,5 +95,16 @@ export function useEmployee(id: string | undefined) {
     queryKey: ["employee", id, state.start, state.end],
     queryFn: () => get<EmployeeDetail>(`/api/employees/${encodeURIComponent(id!)}${qs({ start: state.start, end: state.end })}`),
     enabled: !!id,
+  });
+}
+
+/** Birden çok kişinin detayı (karşılaştırma). Aynı anahtarı useEmployee ile paylaşır -> önbellek ortak. */
+export function useEmployees(ids: string[]) {
+  const { state } = useFilters();
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ["employee", id, state.start, state.end],
+      queryFn: () => get<EmployeeDetail>(`/api/employees/${encodeURIComponent(id)}${qs({ start: state.start, end: state.end })}`),
+    })),
   });
 }
