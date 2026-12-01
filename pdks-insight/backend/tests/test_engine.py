@@ -96,3 +96,24 @@ def test_employee_detail(engine):
     d = engine.employee_detail("A", F)
     first = d["days"][0]
     assert first["net"] == "08:15" and first["span"] == "09:15" and first["break"] == "01:00"
+
+
+def test_tr_lower_search_is_accent_insensitive():
+    from app.metrics.engine import tr_lower
+    key = tr_lower("ANIL  TOPALOĞLU ")
+    for q in ("Anıl", "anil", "ANIL", "topaloglu", "Topaloğlu", "anıl topaloğlu", "İL TOP"):
+        assert tr_lower(q) in key, q
+    assert tr_lower("ŞEN") == tr_lower("sen")
+
+
+def test_employee_time_totals(engine):
+    emp = engine.breakdown(F, "employee", "total")["rows"]
+    total = engine.summary(F, "total")["times"]
+    assert sum(r["times"]["total_net_minutes"] for r in emp) == total["total_net_minutes"]
+    assert sum(r["times"]["total_span_minutes"] for r in emp) == total["total_span_minutes"]
+    assert total["total_net_minutes"] > 0
+    for r in emp:
+        t = r["times"]
+        if r["metrics"]["office"]["total"] == 0:
+            assert t["total_net_minutes"] == 0 and t["total_span_minutes"] == 0
+        assert t["total_span_minutes"] >= t["total_net_minutes"]

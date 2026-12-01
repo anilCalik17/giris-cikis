@@ -25,6 +25,7 @@ def filters(
 
 @router.get("/health")
 def health():
+    store.get()  # kaynak dosyalar değiştiyse (ör. HR master eklendi) önce yeniden yükle
     return {"ok": True, **store.status()}
 
 
@@ -42,6 +43,7 @@ def rules():
     return {
         "thresholds": {k: getattr(th, k).strftime("%H:%M") for k in th.model_fields},
         "duration_basis": r.duration_basis,
+        "min_days_for_reliable_average": r.min_days_for_reliable_average,
         "work_hour_buckets": [b.model_dump() for b in r.work_hour_buckets],
         "status_precedence": r.status_precedence,
     }

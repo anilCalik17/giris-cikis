@@ -66,6 +66,7 @@ class Rules(BaseModel):
     calendar: CalendarRules = CalendarRules()
     thresholds: Thresholds
     duration_basis: str = Field("net", pattern="^(net|span)$")
+    min_days_for_reliable_average: int = Field(30, ge=0)
     work_hour_buckets: list[Bucket]
     status_precedence: list[str] = ["office", "travel", "remote", "leave"]
     absence_type_map: dict[str, str] = {}

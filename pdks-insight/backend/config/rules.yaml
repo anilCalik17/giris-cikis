@@ -18,6 +18,11 @@ thresholds:
 #   span = ilk giriş -> son çıkış (ofiste bulunma süresi, molalar dahil)
 duration_basis: net
 
+# Giriş-çıkış yapılan (ofiste görülen) gün sayısı bu değerin altında veya eşitse,
+# kişinin ortalamaları (giriş/çıkış saati, net süre, oranlar) henüz oturmamış sayılır;
+# arayüz aramada ve kişi detayında uyarı gösterir.
+min_days_for_reliable_average: 30
+
 work_hour_buckets:              # [min, max) saat
   - { key: "lt6",  label: "6 saatten az", min: 0,  max: 6 }
   - { key: "6_8",  label: "6–8 saat",     min: 6,  max: 8 }

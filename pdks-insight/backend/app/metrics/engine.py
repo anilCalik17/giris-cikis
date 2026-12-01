@@ -45,11 +45,17 @@ GROUP_COLUMNS: dict[str, list[str]] = {
 WEEKDAYS_TR = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 
 
+_TR_UPPER = str.maketrans({"İ": "i", "I": "ı"})
+# Arama Türkçe karakterden bağımsız: "anil topaloglu" == "ANIL TOPALOĞLU"
+_FOLD = str.maketrans({"ı": "i", "ğ": "g", "ü": "u", "ş": "s", "ö": "o", "ç": "c", "â": "a", "î": "i", "û": "u"})
+
+
 def tr_lower(s: pd.Series | str):
-    tbl = str.maketrans({"İ": "i", "I": "ı"})
+    """Türkçe küçük harfe çevirip aksanları katlar; isim araması için normalize anahtar üretir."""
     if isinstance(s, str):
-        return s.translate(tbl).lower()
-    return s.astype(str).str.translate(tbl).str.lower()
+        return " ".join(s.translate(_TR_UPPER).lower().translate(_FOLD).split())
+    return (s.astype(str).str.translate(_TR_UPPER).str.lower().str.translate(_FOLD)
+            .str.split().str.join(" "))
 
 
 def fmt_hhmm(minutes) -> str | None:
@@ -190,6 +196,10 @@ class MetricsEngine:
                 "avg_span": fmt_hhmm(row["avg_span_minutes"]),
                 "avg_break": fmt_hhmm(row["avg_break_minutes"]),
                 "avg_net_minutes": None if pd.isna(row["avg_net_minutes"]) else round(row["avg_net_minutes"], 1),
+                "avg_span_minutes": None if pd.isna(row["avg_span_minutes"]) else round(row["avg_span_minutes"], 1),
+                # Dönem toplamları: ofise gelinen iş günleri üzerinden (ortalamalarla aynı taban)
+                "total_net_minutes": int(row["sum_net_minutes"]),
+                "total_span_minutes": int(row["sum_span_minutes"]),
             },
         }
 

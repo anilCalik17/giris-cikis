@@ -42,6 +42,8 @@ class RawData:
     holidays: pd.DataFrame
     loaded_at: datetime = field(default_factory=datetime.now)
     notes: list[str] = field(default_factory=list)
+    # Hangi opsiyonel kaynak gerçekten yüklendi — arayüz, eksik kaynağa bağlı alanları buna göre gizler
+    available: dict[str, bool] = field(default_factory=dict)
 
 
 def _optional(spec: SourceSpec | None, settings: Settings, schema: S.TableSchema, notes: list[str]) -> pd.DataFrame:
@@ -63,6 +65,7 @@ def load_all(cfg: SourcesConfig, settings: Settings) -> RawData:
     bookings = S.BOOKINGS.conform(bsrc.load())
 
     employees = _optional(cfg.employees, settings, S.EMPLOYEES, notes)
+    hr_loaded = not employees.empty
     if employees.empty:
         roster = bsrc.roster() if hasattr(bsrc, "roster") else bookings[["employee_id", "full_name", "company_code", "company_name"]].drop_duplicates("employee_id")
         employees = S.EMPLOYEES.conform(roster)
@@ -84,4 +87,5 @@ def load_all(cfg: SourcesConfig, settings: Settings) -> RawData:
 
     for n in notes:
         log.info(n)
-    return RawData(bookings, employees, absences, holidays, notes=notes)
+    available = {"hr": hr_loaded, "absences": not absences.empty}
+    return RawData(bookings, employees, absences, holidays, notes=notes, available=available)
