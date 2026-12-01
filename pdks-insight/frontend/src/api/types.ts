@@ -31,6 +31,10 @@ export interface Times {
   avg_span: string | null;
   avg_break: string | null;
   avg_net_minutes: number | null;
+  avg_span_minutes: number | null;
+  /** Dönem toplamı (dakika), ofise gelinen iş günleri üzerinden */
+  total_net_minutes: number;
+  total_span_minutes: number;
 }
 
 export interface Shaped {
@@ -113,4 +117,12 @@ export interface FilterOptions {
   employees: { id: string; name: string; department: string }[];
 }
 
-export interface Health { ok: boolean; loaded_at: string | null; notes: string[]; files?: string[] }
+export interface Health {
+  ok: boolean;
+  loaded_at: string | null;
+  notes: string[];
+  files?: string[];
+  /** Opsiyonel kaynakların yüklenip yüklenmediği; eksik kaynağa bağlı alanlar gizlenir. */
+  available?: { hr: boolean; absences: boolean };
+  last_error?: string | null;
+}

@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { useBreakdown, useSummary, useTrend } from "@/api/client";
+import { useBreakdown, useHrAvailable, useSummary, useTrend } from "@/api/client";
 import type { BreakdownRow, GroupBy, MetricKey } from "@/api/types";
 import { Chart } from "@/components/Chart";
-import { ErrorBox, Loading, Panel, RankedBars, StatusStrip } from "@/components/Blocks";
+import { ErrorBox, Loading, Panel, RankedBars, StatusStrip, Unavailable } from "@/components/Blocks";
 import { useFilters } from "@/lib/filters";
 import { metricValue, modeNoun, num, pct, shortDate } from "@/lib/format";
 import { axisStyle, color, statusColor, statusLabel } from "@/lib/theme";
@@ -17,11 +17,12 @@ function unitLevel(divRows: BreakdownRow[] | undefined, state: { division: strin
 
 export default function Overview() {
   const { state, go } = useFilters();
+  const hr = useHrAvailable();
   const s = useSummary();
   const t = useTrend();
-  const wk = useBreakdown("weekday");
-  const divs = useBreakdown("division");
-  const depts = useBreakdown("department");
+  const wk = useBreakdown("weekday", {}, hr);
+  const divs = useBreakdown("division", {}, hr);
+  const depts = useBreakdown("department", {}, hr);
   const level = unitLevel(divs.data?.rows, state);
   const units = level === "division" ? divs : depts;
   const [metric, setMetric] = useState<MetricKey>("office");
@@ -87,21 +88,23 @@ export default function Overview() {
 
   return (
     <>
-      <StatusStrip s={sum} mode={state.mode} />
+      {hr ? <StatusStrip s={sum} mode={state.mode} /> : <Unavailable what="Durum dağılımı (ofiste, uzaktan, izinli, kaydı yok oranları)" />}
 
       <div className="grid-2-1">
         <Panel title="Günlük ofis doluluğu" note="İş günlerinde aktif çalışanların ofiste görülme oranı">
-          <Chart option={trendOpt} height={240} ariaLabel="Günlük ofiste olma oranı çizgi grafiği" />
+          {hr ? <Chart option={trendOpt} height={240} ariaLabel="Günlük ofiste olma oranı çizgi grafiği" />
+            : <Unavailable what="Doluluk oranı (aktif çalışan sayısı)" />}
         </Panel>
         <Panel title="Haftanın günleri" note="Hangi gün ofis daha dolu?">
-          <Chart option={weekOpt} height={240} ariaLabel="Haftanın günlerine göre ofiste olma oranı" />
+          {hr ? <Chart option={weekOpt} height={240} ariaLabel="Haftanın günlerine göre ofiste olma oranı" />
+            : <Unavailable what="Günlere göre doluluk oranı" />}
         </Panel>
       </div>
 
       <Panel
-        title={level === "division" ? "Matris kıyası" : "Bölüm kıyası"}
-        note="Bir birime tıklayın: filtre uygulanır ve birim detayına geçilir"
-        actions={
+        title={!hr ? "Birim kıyası" : level === "division" ? "Matris kıyası" : "Bölüm kıyası"}
+        note={hr ? "Bir birime tıklayın: filtre uygulanır ve birim detayına geçilir" : undefined}
+        actions={hr &&
           <div className="chips" role="radiogroup" aria-label="Gösterge">
             {CMP.map((k) => (
               <button key={k} type="button" role="radio" aria-checked={metric === k} className={metric === k ? "on" : ""} onClick={() => setMetric(k)}>
@@ -111,13 +114,14 @@ export default function Overview() {
           </div>
         }
       >
-        <RankedBars rows={unitRows} max={1} color={statusColor[metric as keyof typeof statusColor]}
+        {hr ? <RankedBars rows={unitRows} max={1} color={statusColor[metric as keyof typeof statusColor]}
           onSelect={(k) => go("/birimler", level === "division" ? { division: [k], department: [] } : { department: [k] })} />
+          : <Unavailable what="Matris ve bölüm kıyası" />}
       </Panel>
 
       <p className="footnote">
         Veri kalitesi: ofise gelinen günlerin {pct(sum.quality.missing_swipe_pct_of_present)}'inde eksik kart okutması var
-        ({num(sum.quality.missing_swipe_days)} kişi-gün); {num(sum.quality.employees_never_seen)} çalışanın dönem içinde hiç kaydı yok.
+        ({num(sum.quality.missing_swipe_days)} kişi-gün){hr ? <>; {num(sum.quality.employees_never_seen)} çalışanın dönem içinde hiç kaydı yok</> : null}.
       </p>
     </>
   );

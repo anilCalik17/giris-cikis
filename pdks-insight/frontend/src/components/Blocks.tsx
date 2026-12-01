@@ -4,11 +4,11 @@ import { metricValue, modeNoun, num, pct } from "@/lib/format";
 import { statusColor, statusLabel } from "@/lib/theme";
 
 /* ------------------------------------------------------------------ */
-export function Panel({ title, note, actions, children, className = "" }: {
-  title: string; note?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string;
+export function Panel({ title, note, actions, children, className = "", id }: {
+  title: string; note?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; id?: string;
 }) {
   return (
-    <section className={`panel ${className}`}>
+    <section className={`panel ${className}`} id={id}>
       <header className="panel-head">
         <div>
           <h2>{title}</h2>
@@ -154,6 +154,20 @@ export function DataTable<T>({ rows, columns, rowKey, onRowClick, initialSort, d
         </tbody>
       </table>
       {sorted.length === 0 && <p className="empty">Seçili filtrede kayıt yok.</p>}
+    </div>
+  );
+}
+
+/** Gerekli veri kaynağı bağlı olmadığında alan yerine gösterilir; kaynak eklenince kendiliğinden kalkar. */
+export function Unavailable({ what = "Bu alan", compact }: { what?: string; compact?: boolean }) {
+  return (
+    <div className={`unavailable ${compact ? "compact" : ""}`} role="status">
+      <strong>Hizmet şu an kullanılamıyor</strong>
+      {!compact && (
+        <span>
+          {what} HR listesine dayanıyor. <code>data/reference/hr_master.xlsx</code> yüklendiğinde otomatik açılır.
+        </span>
+      )}
     </div>
   );
 }

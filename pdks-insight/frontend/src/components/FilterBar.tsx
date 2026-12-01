@@ -1,18 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
-import { useFilterOptions } from "@/api/client";
+import { useMemo } from "react";
+import { useFilterOptions, useHrAvailable } from "@/api/client";
 import { useFilters } from "@/lib/filters";
 import { MultiSelect } from "./MultiSelect";
+import { PersonSearch } from "./PersonSearch";
 
 export function FilterBar() {
   const { state, set, reset, activeCount } = useFilters();
   const { data: opt } = useFilterOptions();
-  const [q, setQ] = useState(state.q ?? "");
-
-  useEffect(() => setQ(state.q ?? ""), [state.q]);
-  useEffect(() => {
-    const t = setTimeout(() => { if ((state.q ?? "") !== q) set({ q }); }, 300);
-    return () => clearTimeout(t);
-  }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hr = useHrAvailable();
 
   const deptOptions = useMemo(() => (opt?.departments ?? [])
     .filter((d) => state.division.length === 0 || state.division.includes(d.division))
@@ -34,15 +29,14 @@ export function FilterBar() {
         <MultiSelect label="Şirket" value={state.company} onChange={(company) => set({ company })}
           options={(opt?.companies ?? []).map((c) => ({ value: c.code, label: c.name }))} />
       )}
-      <MultiSelect label="Matris" value={state.division}
-        onChange={(division) => set({ division, department: [] })}
-        options={(opt?.divisions ?? []).map((d) => ({ value: d, label: d }))} />
-      <MultiSelect label="Bölüm" value={state.department} width={240}
-        onChange={(department) => set({ department })} options={deptOptions} />
-      <div className="field">
-        <span className="field-label">Kişi</span>
-        <input className="search" type="search" placeholder="Ad veya sicil" value={q} onChange={(e) => setQ(e.target.value)} />
-      </div>
+      {hr && <>
+        <MultiSelect label="Matris" value={state.division}
+          onChange={(division) => set({ division, department: [] })}
+          options={(opt?.divisions ?? []).map((d) => ({ value: d, label: d }))} />
+        <MultiSelect label="Bölüm" value={state.department} width={240}
+          onChange={(department) => set({ department })} options={deptOptions} />
+      </>}
+      <PersonSearch />
       <div className="filterbar-end">
         {activeCount > 0 && <button type="button" className="link" onClick={reset}>Filtreleri temizle</button>}
       </div>

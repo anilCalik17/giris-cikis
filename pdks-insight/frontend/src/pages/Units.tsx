@@ -1,6 +1,6 @@
-import { useBreakdown, useSummary } from "@/api/client";
+import { useBreakdown, useHrAvailable, useSummary } from "@/api/client";
 import type { BreakdownRow, GroupBy } from "@/api/types";
-import { DataTable, ErrorBox, Loading, Panel, StatusStrip, type Column } from "@/components/Blocks";
+import { DataTable, ErrorBox, Loading, Panel, StatusStrip, Unavailable, type Column } from "@/components/Blocks";
 import { useFilters } from "@/lib/filters";
 import { num, pct } from "@/lib/format";
 import { statusColor, statusLabel } from "@/lib/theme";
@@ -20,9 +20,12 @@ function MiniStrip({ r }: { r: BreakdownRow }) {
 export default function Units() {
   const { state, set, go } = useFilters();
   const level: GroupBy = state.department.length ? "employee" : state.division.length ? "department" : "division";
+  const hr = useHrAvailable();
   const s = useSummary();
-  const b = useBreakdown(level);
+  const b = useBreakdown(level, {}, hr);
 
+  // Sayfanın tamamı matris/bölüm kırılımı ve kapasite oranlarından oluşur
+  if (!hr) return <Unavailable what="Birimler sayfası (matris, bölüm ve kişi bazında durum oranları)" />;
   if (s.isLoading) return <Loading />;
   if (s.error) return <ErrorBox error={s.error} />;
 

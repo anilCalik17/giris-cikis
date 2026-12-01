@@ -1,6 +1,9 @@
+import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { useHealth } from "@/api/client";
 import { FilterBar, ModeToggle } from "./FilterBar";
+import { SearchSpotlight } from "./SearchSpotlight";
 
 const NAV = [
   { to: "/", label: "Genel bakış", title: "Ekip nerede?" },
@@ -14,7 +17,18 @@ export function Layout() {
   const loc = useLocation();
   const { data: health } = useHealth();
   const current = NAV.find((n) => n.to === loc.pathname) ?? (loc.pathname.startsWith("/kisi") ? { title: "Kişi detayı" } : NAV[0]);
-  const hrMissing = health?.notes.some((n) => n.startsWith("HR master yok"));
+  const hrMissing = health?.available?.hr === false;
+
+  // Sunucu veriyi yeniden yüklediğinde (ör. HR master eklendi) tüm sorguları tazele
+  const qc = useQueryClient();
+  const loadedAt = useRef<string | null>(null);
+  useEffect(() => {
+    if (!health?.loaded_at) return;
+    if (loadedAt.current && loadedAt.current !== health.loaded_at) {
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "health" });
+    }
+    loadedAt.current = health.loaded_at;
+  }, [health?.loaded_at, qc]);
 
   return (
     <div className="shell">
@@ -45,11 +59,11 @@ export function Layout() {
         </header>
         {hrMissing && (
           <p className="banner">
-            HR master dosyası bağlı değil: matris/bölüm "Tanımsız" görünür, işe giriş-çıkış tarihleri dikkate alınmaz.
-            <code>data/reference/hr_master.xlsx</code> eklenince otomatik kullanılır.
+            HR listesi yüklenmedi: kapasite, oranlar, kaydı olmayan günler ve matris/bölüm kırılımları gösterilmiyor.
+            <code>data/reference/hr_master.xlsx</code> eklendiğinde bu alanlar yeniden başlatma gerekmeden açılır.
           </p>
         )}
-        <div className="content"><Outlet /></div>
+        <div className="content"><SearchSpotlight /><Outlet /></div>
       </main>
     </div>
   );

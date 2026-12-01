@@ -13,6 +13,8 @@ export const color = {
   canvas: "#F3F5F8",
   navy: "#16325C",
   accent: "#1F5FBF",
+  /** Kıyas işareti (genel ortalama) — mavi dolgulardan ayrışan sıcak ton */
+  benchmark: "#D9730D",
 };
 
 export const statusColor = {

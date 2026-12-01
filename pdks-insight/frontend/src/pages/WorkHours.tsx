@@ -1,9 +1,10 @@
 import { useMemo } from "react";
-import { useBreakdown, useRules, useSummary, useTrend } from "@/api/client";
+import { useBreakdown, useHrAvailable, useRules, useSummary, useTrend } from "@/api/client";
 import { Chart } from "@/components/Chart";
-import { ErrorBox, Loading, Panel, RankedBars } from "@/components/Blocks";
+import type { BreakdownRow } from "@/api/types";
+import { DataTable, ErrorBox, Loading, Panel, RankedBars, Unavailable, type Column } from "@/components/Blocks";
 import { useFilters } from "@/lib/filters";
-import { metricValue, minutesToHHMM, modeNoun, num, pct, shortDate } from "@/lib/format";
+import { hoursLabel, metricValue, minutesToHHMM, modeNoun, num, pct, shortDate } from "@/lib/format";
 import { axisStyle, color, ordinalBlue } from "@/lib/theme";
 
 export default function WorkHours() {
@@ -11,7 +12,9 @@ export default function WorkHours() {
   const s = useSummary();
   const t = useTrend();
   const rules = useRules();
-  const depts = useBreakdown("department");
+  const hr = useHrAvailable();
+  const depts = useBreakdown("department", {}, hr);
+  const people = useBreakdown("employee");
 
   const buckets = s.data?.work_hours ?? [];
   const bucketOpt = useMemo(() => ({
@@ -57,6 +60,23 @@ export default function WorkHours() {
     sub: `11+ saat ${pct(r.work_hours.at(-1)?.pct_of_present)}`,
   })).sort((a, b) => b.value - a.value);
 
+  const minDays = rules.data?.min_days_for_reliable_average;
+  const few = (r: BreakdownRow) => !!state.q && minDays != null && r.metrics.office.total <= minDays;
+  const personCols: Column<BreakdownRow>[] = [
+    { key: "name", header: "Çalışan", sort: (r) => r.full_name ?? "",
+      render: (r) => <span className="cell-main">{r.full_name}
+        {few(r) && <em className="tag-warn" title="Ortalama henüz oturmadı">{minDays} veya daha az giriş-çıkış günü</em>}
+        <small>{hr ? `${r.department} · ` : ""}{r.employee_id}</small></span> },
+    { key: "days", header: "Ofis günü", align: "right", render: (r) => num(r.metrics.office.total), sort: (r) => r.metrics.office.total },
+    { key: "avgnet", header: "Ort. net", align: "right", render: (r) => r.times.avg_net ?? "–", sort: (r) => r.times.avg_net_minutes },
+    { key: "avgspan", header: "Ort. ofiste", align: "right", render: (r) => r.times.avg_span ?? "–", sort: (r) => r.times.avg_span_minutes },
+    { key: "brk", header: "Ort. mola", align: "right", render: (r) => r.times.avg_break ?? "–" },
+    { key: "totnet", header: "Toplam net", align: "right", render: (r) => hoursLabel(r.times.total_net_minutes), sort: (r) => r.times.total_net_minutes },
+    { key: "totspan", header: "Toplam ofiste", align: "right", render: (r) => hoursLabel(r.times.total_span_minutes), sort: (r) => r.times.total_span_minutes },
+  ];
+  const personRows = (people.data?.rows ?? []).filter((r) => r.metrics.office.total > 0);
+  const fewRows = personRows.filter(few);
+
   return (
     <>
       <div className="grid-1-1">
@@ -67,8 +87,19 @@ export default function WorkHours() {
           <Chart option={trendOpt} height={260} ariaLabel="Süre gruplarının günlere göre değişimi" />
         </Panel>
       </div>
-      <Panel title="Bölümlere göre ortalama net süre" note="Tıklayın: bölüm filtrelenir">
-        <RankedBars rows={deptRows} color={color.accent} onSelect={(k) => go("/sure", { department: [k] })} />
+      <Panel title="Bölümlere göre ortalama net süre" note={hr ? "Tıklayın: bölüm filtrelenir" : undefined}>
+        {hr ? <RankedBars rows={deptRows} color={color.accent} onSelect={(k) => go("/sure", { department: [k] })} />
+          : <Unavailable what="Bölüm kırılımı" />}
+      </Panel>
+      <Panel id="kisiler" title="Kişilere göre çalışma süresi" note="Satıra tıklayın: kişi detayında net çalışma ve ofiste bulunma halkaları">
+        {fewRows.length > 0 && (
+          <p className="notice" role="status">
+            {fewRows.length === 1 ? <><b>{fewRows[0].full_name}</b> için</> : <><b>{fewRows.length} kişinin</b></>} seçili dönemde {minDays} veya daha az
+            giriş-çıkış günü var. Ortalamalar henüz oturmadı; değerler az sayıda güne dayanıyor.
+          </p>
+        )}
+        {people.data ? <DataTable rows={personRows} columns={personCols} rowKey={(r) => r.employee_id!}
+          initialSort={{ key: "totnet", dir: -1 }} dense onRowClick={(r) => go(`/kisi/${r.employee_id}`)} /> : <Loading />}
       </Panel>
       <p className="footnote">
         Eksik okutmalı günlerde net süre yalnızca eşleşen çiftlerden hesaplanır ve olduğundan kısa görünür

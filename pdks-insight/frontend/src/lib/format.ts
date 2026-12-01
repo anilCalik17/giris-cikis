@@ -24,8 +24,21 @@ export function longDate(iso: string | null | undefined) {
   return `${Number(d)} ${months[Number(m) - 1]} ${y}`;
 }
 
+/** Uzun süreler için: 12345 dk -> "205 sa 45 dk" */
+export const hoursLabel = (m: number | null | undefined) => {
+  if (m == null) return "–";
+  const r = Math.round(m);
+  return `${nf.format(Math.floor(r / 60))} sa ${String(r % 60).padStart(2, "0")} dk`;
+};
+
 export const minutesToHHMM = (m: number | null | undefined) => {
   if (m == null) return "–";
   const r = Math.round(m);
   return `${String(Math.floor(r / 60)).padStart(2, "0")}:${String(r % 60).padStart(2, "0")}`;
 };
+
+/** Arama anahtarı: Türkçe küçük harf + aksan katlama ("ANIL TOPALOĞLU" ~ "anil topaloglu"); backend tr_lower ile aynı kural. */
+const FOLD: Record<string, string> = { ı: "i", ğ: "g", ü: "u", ş: "s", ö: "o", ç: "c", â: "a", î: "i", û: "u" };
+export const searchKey = (s: string) =>
+  s.replace(/İ/g, "i").replace(/I/g, "ı").toLocaleLowerCase("tr-TR")
+    .replace(/[ığüşöçâîû]/g, (c) => FOLD[c] ?? c).split(/\s+/).filter(Boolean).join(" ");

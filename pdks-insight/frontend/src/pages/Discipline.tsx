@@ -1,8 +1,8 @@
 import { useMemo } from "react";
-import { useBreakdown, useRules, useSummary, useTrend } from "@/api/client";
+import { useBreakdown, useHrAvailable, useRules, useSummary, useTrend } from "@/api/client";
 import type { BreakdownRow } from "@/api/types";
 import { Chart } from "@/components/Chart";
-import { DataTable, ErrorBox, Loading, Panel, Stat, type Column } from "@/components/Blocks";
+import { DataTable, ErrorBox, Loading, Panel, Stat, Unavailable, type Column } from "@/components/Blocks";
 import { useFilters } from "@/lib/filters";
 import { metricValue, modeNoun, num, pct, shortDate } from "@/lib/format";
 import { axisStyle, color } from "@/lib/theme";
@@ -15,7 +15,8 @@ export default function Discipline() {
   const s = useSummary();
   const t = useTrend();
   const rules = useRules();
-  const depts = useBreakdown("department");
+  const hr = useHrAvailable();
+  const depts = useBreakdown("department", {}, hr);
   const people = useBreakdown("employee");
 
   const trendOpt = useMemo(() => {
@@ -51,8 +52,14 @@ export default function Discipline() {
     { key: "ot", header: "Mesai", align: "right", render: (r) => pct(r.metrics.overtime.pct_of_present), sort: (r) => r.metrics.overtime.pct_of_present ?? 0 },
   ];
 
+  // Az veriye dayanan ortalamalar: aramada kişi bazında uyarılır (eşik rules.yaml)
+  const minDays = rules.data?.min_days_for_reliable_average;
+  const fewDays = state.q && minDays != null
+    ? (people.data?.rows ?? []).filter((r) => r.metrics.office.total > 0 && r.metrics.office.total <= minDays)
+    : [];
   const personCols: Column<BreakdownRow>[] = [
-    { key: "name", header: "Çalışan", render: (r) => <span className="cell-main">{r.full_name}<small>{r.department} · {r.employee_id}</small></span>, sort: (r) => r.full_name ?? "" },
+    { key: "name", header: "Çalışan", render: (r) => <span className="cell-main">{r.full_name}
+      {state.q && minDays != null && r.metrics.office.total <= minDays && <em className="tag-warn" title="Ortalama henüz oturmadı">{minDays} veya daha az giriş-çıkış günü</em>}<small>{hr ? `${r.department} · ` : ""}{r.employee_id}</small></span>, sort: (r) => r.full_name ?? "" },
     { key: "days", header: "Ofis günü", align: "right", render: (r) => num(r.metrics.office.total), sort: (r) => r.metrics.office.total },
     { key: "in", header: "Ort. giriş", align: "right", render: (r) => hhmm(r.times.avg_first_in), sort: (r) => toMin(r.times.avg_first_in) },
     { key: "out", header: "Ort. çıkış", align: "right", render: (r) => hhmm(r.times.avg_last_out), sort: (r) => toMin(r.times.avg_last_out) },
@@ -93,14 +100,22 @@ export default function Discipline() {
         <Chart option={trendOpt} height={220} ariaLabel="Günlük geç giriş oranı" />
       </Panel>
 
-      <Panel title="Bölümler" note="Satıra tıklayın: bölüm filtrelenir">
-        {depts.data ? (
+      <Panel title="Bölümler" note={hr ? "Satıra tıklayın: bölüm filtrelenir" : undefined}>
+        {!hr ? <Unavailable what="Bölüm kırılımı" /> : depts.data ? (
           <DataTable rows={depts.data.rows} columns={deptCols} rowKey={(r) => `${r.division}|${r.department}`}
             initialSort={{ key: "late", dir: -1 }} onRowClick={(r) => go("/mesai", { department: [r.department!] })} />
         ) : <Loading />}
       </Panel>
 
-      <Panel title="Kişiler" note="Satıra tıklayın: günlük giriş-çıkış detayı açılır">
+      <Panel id="kisiler" title="Kişiler" note="Satıra tıklayın: günlük giriş-çıkış detayı açılır">
+        {state.q && minDays != null && fewDays.length > 0 && (
+          <p className="notice" role="status">
+            {fewDays.length === 1 ? <b>{fewDays[0].full_name}</b> : <b>{fewDays.length} kişinin</b>}
+            {fewDays.length === 1 ? " için" : ""} seçili dönemde {minDays} veya daha az giriş-çıkış günü var
+            {fewDays.length > 1 ? ` (${fewDays.map((r) => r.full_name).join(", ")})` : ""}.
+            Ortalamalar henüz oturmadı; değerler az sayıda güne dayanıyor.
+          </p>
+        )}
         {people.data ? (
           <DataTable rows={people.data.rows.filter((r) => r.metrics.office.total > 0)} columns={personCols} rowKey={(r) => r.employee_id!}
             initialSort={{ key: "late", dir: -1 }} dense onRowClick={(r) => go(`/kisi/${r.employee_id}`)} />

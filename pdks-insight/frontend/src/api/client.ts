@@ -36,13 +36,22 @@ export function useFilterOptions() {
 export interface Rules {
   thresholds: { late_after: string; early_before: string; overtime_after: string; night_start: string; night_end: string };
   duration_basis: "net" | "span";
+  /** Bu sayıda veya daha az giriş-çıkış günü olan kişide ortalamalar "henüz oturmadı" uyarısı alır. */
+  min_days_for_reliable_average: number;
 }
 export function useRules() {
   return useQuery({ queryKey: ["rules"], queryFn: () => get<Rules>("/api/rules"), staleTime: Infinity });
 }
 
+/** Sunucu, kaynak dosyalar değişince veriyi kendisi yeniden yükler; arayüz bunu düzenli kontrolle fark eder. */
 export function useHealth() {
-  return useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: 60_000 });
+  return useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: 10_000, refetchInterval: 15_000 });
+}
+
+/** HR master yüklü mü? Bilinmiyorsa (ilk yükleme) true kabul edilir; alanlar gereksiz yere gizlenmez. */
+export function useHrAvailable() {
+  const { data } = useHealth();
+  return data?.available?.hr ?? true;
 }
 
 export function useSummary(override: Partial<FilterState> = {}) {
